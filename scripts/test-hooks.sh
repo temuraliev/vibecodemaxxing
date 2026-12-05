@@ -188,4 +188,47 @@ res="$(run_stop_hook "$DEV_ONLY_REPO" "NO_TOOL_CALL" false "$FAKE_BIN")"
 assert_eq "stop when package.json has only dev script" "stop" "$(echo "$res" | jq -r '.decision')"
 
 echo ""
+echo "--- 5. Anti-Testwashing Guard Tests ---"
+CHEAT_REPO="$TMP_DIR/cheat-repo"
+mkdir -p "$CHEAT_REPO/src" "$CHEAT_REPO/scripts"
+git -C "$CHEAT_REPO" init -q
+git -C "$CHEAT_REPO" config user.email "test@example.com"
+git -C "$CHEAT_REPO" config user.name "Test"
+echo "export const x: number = 1;" > "$CHEAT_REPO/src/app.ts"
+echo 'it("works", () => {});' > "$CHEAT_REPO/src/app.test.ts"
+echo "# Readme" > "$CHEAT_REPO/README.md"
+cat > "$CHEAT_REPO/scripts/verify.sh" <<'EOF'
+#!/usr/bin/env bash
+exit 0
+EOF
+chmod +x "$CHEAT_REPO/scripts/verify.sh"
+git -C "$CHEAT_REPO" add -A
+git -C "$CHEAT_REPO" commit -q -m "init"
+
+# Test A: @ts-ignore added in src/app.ts
+echo "// @ts-ignore" >> "$CHEAT_REPO/src/app.ts"
+res="$(run_stop_hook "$CHEAT_REPO" "NO_TOOL_CALL" false)"
+assert_eq "continue on @ts-ignore in diff" "continue" "$(echo "$res" | jq -r '.decision')"
+assert_contains "reason mentions @ts-ignore" "@ts-ignore" "$(echo "$res" | jq -r '.reason')"
+
+# Test B: it.skip added in src/app.test.ts
+git -C "$CHEAT_REPO" checkout -- src/app.ts
+echo 'it.skip("broken", () => {});' >> "$CHEAT_REPO/src/app.test.ts"
+res="$(run_stop_hook "$CHEAT_REPO" "NO_TOOL_CALL" false)"
+assert_eq "continue on it.skip in diff" "continue" "$(echo "$res" | jq -r '.decision')"
+assert_contains "reason mentions it.skip" "it.skip" "$(echo "$res" | jq -r '.reason')"
+
+# Test C: vibecode-allow escape hatch
+git -C "$CHEAT_REPO" checkout -- src/app.test.ts
+echo "// @ts-ignore vibecode-allow: third-party bug" >> "$CHEAT_REPO/src/app.ts"
+res="$(run_stop_hook "$CHEAT_REPO" "NO_TOOL_CALL" false)"
+assert_eq "stop when vibecode-allow is present" "stop" "$(echo "$res" | jq -r '.decision')"
+
+# Test D: @ts-ignore inside README.md should not false-trigger
+git -C "$CHEAT_REPO" checkout -- src/app.ts
+echo "@ts-ignore" >> "$CHEAT_REPO/README.md"
+res="$(run_stop_hook "$CHEAT_REPO" "NO_TOOL_CALL" false)"
+assert_eq "stop when @ts-ignore is only in README.md" "stop" "$(echo "$res" | jq -r '.decision')"
+
+echo ""
 echo "🎉 All harness checks passed ($PASS_COUNT assertions + JSON/syntax checks)."

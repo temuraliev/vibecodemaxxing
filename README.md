@@ -9,13 +9,15 @@ plugins/vibecode-harness/
 ├── hooks.json                   # Нативные хуки Antigravity
 ├── hooks/
 │   ├── safety-guard.py          # PreToolUse защита опасных shell-команд
-│   └── verify-on-stop.py        # Zero-config автопроверка при завершении хода
+│   └── verify-on-stop.py        # Zero-config автопроверка + анти-testwashing при завершении хода
 └── skills/
     ├── bootstrap-agents-md/     # Сборка/сжатие проектного AGENTS.md (30–60 строк)
     ├── spec-interview/          # Интервью до кода → SPEC.md
     ├── plan-tdd/                # Атомарный PLAN.md + Red → Green → Refactor
     ├── systematic-debug/        # Поиск первопричины бага + регрессионный тест
-    └── diff-review/             # Скептическое ревью git diff против SPEC.md
+    ├── diff-review/             # Скептическое ревью git diff против SPEC.md
+    ├── verify-ui/               # Живая проверка UI в браузере (консоль, сеть, desktop/mobile)
+    └── session-handoff/         # Сброс состояния длинной сессии в HANDOFF.md
 scripts/
 └── test-hooks.sh                # Автотесты хуков
 ```
@@ -35,11 +37,13 @@ scripts/
 
 ---
 
-## Как подключать новые проекты
+## Как работает в новых проектах
 
 Ничего копировать руками не нужно:
-1. **Автопроверка работает сама:** при изменениях в git-репо хук `verify-on-stop.py` сначала ищет `./scripts/verify.sh`, а если его нет — автоматически запускает `verify` / `typecheck` / `check` из `package.json` (определяя `pnpm` / `yarn` / `bun` / `npm` по локфайлу, с `CI=true` и защитой от зацикливания). Временно отключить можно через `VIBECODE_VERIFY_ON_STOP=0`.
-2. **Локальный `AGENTS.md` по запросу:** открой проект в Antigravity и попроси *«настрой AGENTS.md для этого проекта»* — сработает скилл `bootstrap-agents-md`, который вытянет только невыводимые команды и скрытые ограничения в 30–60 строк.
+1. **Zero-config автопроверка и анти-testwashing:** при изменениях в git-репо хук `verify-on-stop.py`:
+   * сначала проверяет добавленные строки (`+`) в diff JS/TS-файлов на `@ts-ignore`, `@ts-expect-error`, `eslint-disable`, `.skip(` и `.only(` (если реально нужно исключение — добавь комментарий `// vibecode-allow: <причина>`, либо временно выключи через `VIBECODE_ALLOW_SUPPRESSIONS=1`);
+   * затем запускает `./scripts/verify.sh`, а если его нет — автоматически подхватывает `verify` / `typecheck` / `check` из `package.json` (определяя `pnpm` / `yarn` / `bun` / `npm` по локфайлу, с `CI=true` и защитой от зацикливания; временно отключается через `VIBECODE_VERIFY_ON_STOP=0`).
+2. **Локальный `AGENTS.md` по запросу:** открой проект в Antigravity и попроси *«настрой AGENTS.md для этого проекта»* — скилл `bootstrap-agents-md` вытянет только невыводимые команды и скрытые ограничения в 30–60 строк.
 
 ---
 

@@ -14,6 +14,14 @@ STATE_PATH = os.environ.get("VIBECODE_VERIFY_STATE_FILE", "/tmp/vibecode-verify-
 MAX_CONTINUATIONS = 2
 TAIL_LINES = 50
 PACKAGE_SCRIPT_KEYS = ("verify", "typecheck", "check")
+JS_TS_PATHSPECS = ("*.ts", "*.tsx", "*.js", "*.jsx", "*.mjs", "*.cjs")
+CHEAT_PATTERNS = (
+    re.compile(r"@ts-ignore\b"),
+    re.compile(r"@ts-expect-error\b"),
+    re.compile(r"eslint-disable(?:-next-line|-line)?\b"),
+    re.compile(r"\b(?:it|test|describe)\.skip\s*\("),
+    re.compile(r"\b(?:it|test|describe)\.only\s*\("),
+)
 
 
 def emit_stop():
@@ -174,6 +182,75 @@ def extract_tail(text):
     return "\n".join(lines[-TAIL_LINES:])
 
 
+def find_diff_cheating(root):
+    if os.environ.get("VIBECODE_ALLOW_SUPPRESSIONS") == "1":
+        return []
+
+    has_head = (
+        subprocess.run(
+            ["git", "-C", root, "rev-parse", "--verify", "HEAD"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=5,
+        ).returncode
+        == 0
+    )
+
+    diff_cmd = ["git", "-C", root, "diff"]
+    if has_head:
+        diff_cmd.append("HEAD")
+    diff_cmd.extend(["--unified=0", "--"])
+    diff_cmd.extend(JS_TS_PATHSPECS)
+
+    try:
+        proc = subprocess.run(
+            diff_cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=5,
+        )
+    except Exception:
+        return []
+
+    if proc.returncode != 0 or not proc.stdout:
+        return []
+
+    findings = []
+    current_file = "unknown"
+    for line in proc.stdout.splitlines():
+        if line.startswith("+++ b/"):
+            current_file = line[6:]
+            continue
+        if line.startswith("+++ ") or not line.startswith("+"):
+            continue
+        added = line[1:]
+        if "vibecode-allow:" in added:
+            continue
+        if any(pat.search(added) for pat in CHEAT_PATTERNS):
+            findings.append("{}: {}".format(current_file, added.strip()))
+            if len(findings) >= 10:
+                break
+
+    return findings
+
+
+def handle_failure(state, state_key, entry, reason_text, hash_source):
+    err_hash = hashlib.sha256(hash_source.encode("utf-8")).hexdigest()
+    if err_hash == entry.get("last_hash"):
+        state[state_key] = {"retries": MAX_CONTINUATIONS, "last_hash": err_hash}
+        save_state(state)
+        emit_stop()
+        return
+
+    state[state_key] = {
+        "retries": int(entry.get("retries", 0)) + 1,
+        "last_hash": err_hash,
+    }
+    save_state(state)
+    emit_continue(reason_text)
+
+
 def main():
     if os.environ.get("VIBECODE_VERIFY_ON_STOP") == "0":
         emit_stop()
@@ -199,12 +276,6 @@ def main():
         emit_stop()
         return
 
-    env = build_env()
-    cmd, label = resolve_verify_command(root, env)
-    if not cmd:
-        emit_stop()
-        return
-
     conv_id = str(data.get("conversationId") or "default")
     state_key = "{}:{}".format(conv_id, os.path.realpath(root))
     continuation_active = bool(data.get("continuationActive", False))
@@ -216,6 +287,23 @@ def main():
         entry = state.get(state_key) or {"retries": 0, "last_hash": ""}
 
     if int(entry.get("retries", 0)) >= MAX_CONTINUATIONS:
+        emit_stop()
+        return
+
+    findings = find_diff_cheating(root)
+    if findings:
+        findings_text = "\n".join(findings)
+        reason = (
+            "Anti-testwashing guard detected forbidden suppressions or skipped tests "
+            "in added diff lines. Fix the root cause (or add '// vibecode-allow: <reason>' "
+            "only if strictly unavoidable):\n\n{}".format(findings_text)
+        )
+        handle_failure(state, state_key, entry, reason, findings_text)
+        return
+
+    env = build_env()
+    cmd, label = resolve_verify_command(root, env)
+    if not cmd:
         emit_stop()
         return
 
@@ -249,25 +337,10 @@ def main():
         return
 
     tail = extract_tail(output) or "{} failed with no output.".format(label)
-    err_hash = hashlib.sha256(tail.encode("utf-8")).hexdigest()
-
-    if err_hash == entry.get("last_hash"):
-        state[state_key] = {"retries": MAX_CONTINUATIONS, "last_hash": err_hash}
-        save_state(state)
-        emit_stop()
-        return
-
-    state[state_key] = {
-        "retries": int(entry.get("retries", 0)) + 1,
-        "last_hash": err_hash,
-    }
-    save_state(state)
-
-    emit_continue(
-        "{} failed (exit {}). Fix these errors before finishing:\n\n{}".format(
-            label, rc, tail
-        )
+    reason = "{} failed (exit {}). Fix these errors before finishing:\n\n{}".format(
+        label, rc, tail
     )
+    handle_failure(state, state_key, entry, reason, tail)
 
 
 if __name__ == "__main__":
