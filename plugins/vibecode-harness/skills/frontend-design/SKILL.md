@@ -31,4 +31,6 @@ Before finalizing any UI change, verify:
 Never declare UI work finished from code alone. Run the `verify-ui` skill (live browser / Chrome DevTools) to inspect rendered desktop and mobile views, console errors, and visual hierarchy, then polish before handoff.
 
 For the full 6-step UI/UX creation workflow (references, DESIGN.md, component foundation, vertical slices, and visual polish), read [references/ui-workflow.md](./references/ui-workflow.md).
+For animation physics, micro-interactions, UI stress-testing (overflow/CLS/long copy), and polish passes, read [references/craft-motion-stress.md](./references/craft-motion-stress.md).
+
 

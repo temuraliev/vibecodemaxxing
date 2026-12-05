@@ -29,3 +29,8 @@ Impact-prioritized production rules for Next.js App Router and React application
 - Use `next/image` with explicit dimensions/`sizes` (and `priority` for above-the-fold hero media) to protect LCP and prevent CLS.
 - Use `next/font` for zero-layout-shift font loading.
 - Avoid `useEffect` data-fetching chains where Server Components or dedicated data hooks belong.
+
+## 6. Component Composition & Transitions
+- **Compound Components (`composition-patterns`):** Prefer composable subcomponents (`<Card><Card.Header>...</Card.Header></Card>`) or slot props over sprawling boolean-prop matrices (`isCompact`, `hasFooter`, `showLeftIcon`, `variantAlt`) that turn components rigid.
+- **Native View Transitions (`react-view-transitions`):** Prefer React / Next.js View Transitions (`<ViewTransition>` / native CSS View Transitions) for route and shared-element transitions before reaching for heavy JS animation wrappers; verify the exact current Next.js API via Context7.
+
