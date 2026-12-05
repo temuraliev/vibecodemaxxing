@@ -34,7 +34,7 @@ scripts/
 
 ## Шпаргалки Workflow
 
-* **Умный роутер под сложные задачи:** напиши в чате `«Прогони через workflow-architect: <описание задачи>»` — субагент на фронтир-модели оценит реальную сложность и подскажет точные команды, скиллы и маршрут (включая будущий склад `catalog/skills/`).
+* **Вкладка-Диспетчер (`workflow-architect`):** открой отдельный закреплённый чат и напиши `«Прогони через workflow-architect: <сырая идея или задача>»` — субагент на фронтир-модели оценит сложность, подберёт инструменты (включая `catalog/skills/`) и выдаст **улучшенный промпт**, готовый к копированию в чистый рабочий чат.
 * **Код, оркестрирование (EGM), `/`‑команды и Git:** [docs/code-workflow.md](./docs/code-workflow.md)
 * **UI/UX-дизайн (референсы, `DESIGN.md`, `21st.dev`, полировка):** [ui-workflow.md](./plugins/vibecode-harness/skills/frontend-design/references/ui-workflow.md) + [craft-motion-stress.md](./plugins/vibecode-harness/skills/frontend-design/references/craft-motion-stress.md)
 
