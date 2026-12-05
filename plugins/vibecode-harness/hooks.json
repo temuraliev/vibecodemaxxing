@@ -1,0 +1,25 @@
+{
+  "vibecode-safety-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/safety-guard.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "vibecode-verify-on-stop": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 ./hooks/verify-on-stop.py",
+        "timeout": 30
+      }
+    ]
+  }
+}
