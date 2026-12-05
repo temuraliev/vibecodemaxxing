@@ -31,9 +31,3 @@ These rules target failure modes that still trip frontier models. Keep project-s
 ## 7. Compounding Lessons (`# LESSONS`)
 - When the user corrects a recurring project mistake or preference, offer to add a single-line rule under `# LESSONS` in the project's `AGENTS.md` (only if removing it would cause the mistake again).
 
-## 8. Bundled Skills
-- `spec-interview`: New features, non-trivial refactors, or ambiguous tasks before code (`SPEC.md`).
-- `plan-tdd`: Structured `PLAN.md` + Red → Green → Refactor implementation.
-- `systematic-debug`: Root-cause bug investigation + regression test.
-- `diff-review`: Independent `git diff` audit against `SPEC.md` before commit/PR.
-- `bootstrap-agents-md`: Create or trim a lean project `AGENTS.md` (30–60 lines, zero fluff).
