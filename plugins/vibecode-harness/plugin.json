@@ -1,11 +1,11 @@
 {
   "name": "vibecode-harness",
   "displayName": "Vibecode Harness",
-  "description": "Curated 10-skill frontier harness: evidence-first rules, SDLC workflow, UI/UX craft, React/Next.js performance, skill authoring, and 3 lifecycle hooks.",
-  "version": "1.4.0",
+  "description": "Lean frontier-model harness: evidence-first rules, 10 workflow skills, workflow-architect routing subagent, and 3 lifecycle hooks.",
+  "version": "1.5.0",
   "suggestedPrompts": [
     "Настрой компактный AGENTS.md для этого проекта (30–60 строк без воды)",
-    "Проведи интервью по новой фиче и составь SPEC.md до написания кода",
+    "Прогони задачу через workflow-architect и подскажи оптимальный маршрут и инструменты",
     "Сделай строгое ревью текущего git diff против SPEC.md перед коммитом"
   ]
 }

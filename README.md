@@ -1,11 +1,13 @@
 # Vibecode Harness
 
-Минималистичный личный харнесс для **Google Antigravity** (10 непересекающихся скиллов + 3 нативных хука).
+Минималистичный личный харнесс для **Google Antigravity** (10 непересекающихся скиллов + субагент-маршрутизатор `workflow-architect` + 3 нативных хука).
 
 ```text
 plugins/vibecode-harness/
 ├── plugin.json                        # Манифест плагина (подключён глобально)
 ├── rules/AGENTS.md                    # Короткие правила под фронтир-модели + лимит # LESSONS
+├── agents/
+│   └── workflow_architect.md          # Read-only субагент оценки сложности и подбора инструментов
 ├── hooks.json                         # Нативные хуки Antigravity
 ├── hooks/
 │   ├── safety-guard.py                # PreToolUse защита опасных shell-команд
@@ -32,6 +34,7 @@ scripts/
 
 ## Шпаргалки Workflow
 
+* **Умный роутер под сложные задачи:** напиши в чате `«Прогони через workflow-architect: <описание задачи>»` — субагент на фронтир-модели оценит реальную сложность и подскажет точные команды, скиллы и маршрут (включая будущий склад `catalog/skills/`).
 * **Код, оркестрирование (EGM), `/`‑команды и Git:** [docs/code-workflow.md](./docs/code-workflow.md)
 * **UI/UX-дизайн (референсы, `DESIGN.md`, `21st.dev`, полировка):** [ui-workflow.md](./plugins/vibecode-harness/skills/frontend-design/references/ui-workflow.md) + [craft-motion-stress.md](./plugins/vibecode-harness/skills/frontend-design/references/craft-motion-stress.md)
 
