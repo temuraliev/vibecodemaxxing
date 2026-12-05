@@ -258,8 +258,8 @@ def make_handler(port: int):
                             "seen_weekly": len(seen["weekly"]),
                             "port": port,
                             "automations": {
-                                "daily": (SIDECARS_DIR / "daily-tech-signal" / "sidecar.json").is_file(),
-                                "weekly": (SIDECARS_DIR / "weekly-tech-deep-dive" / "sidecar.json").is_file(),
+                                "auto_digest": (SIDECARS_DIR / "tech-radar-auto" / "sidecar.json").is_file(),
+                                "web_ui": (SIDECARS_DIR / "radar-web-ui" / "sidecar.json").is_file(),
                             },
                         },
                     )
