@@ -120,6 +120,7 @@ def main() -> int:
     parser.add_argument("--daily-hours", type=float, default=24.0)
     parser.add_argument("--weekly-hours", type=float, default=168.0)
     parser.add_argument("--backoff-minutes", type=float, default=60.0)
+    parser.add_argument("--model", type=str, default="gemini-4-neon-high")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
@@ -154,6 +155,7 @@ def main() -> int:
                         "daily_due": daily_due,
                         "weekly_due": weekly_due,
                         "in_backoff": in_backoff,
+                        "model": args.model,
                     },
                     ensure_ascii=False,
                     indent=2,
@@ -177,7 +179,7 @@ def main() -> int:
             title, prompt, mode = "Daily Tech Signal", DAILY_PROMPT, "daily"
 
         res = subprocess.run(
-            [agentapi_bin, "new-conversation", f"--title={title}", "--", prompt],
+            [agentapi_bin, "new-conversation", f"--model={args.model}", f"--title={title}", "--", prompt],
             capture_output=True,
             text=True,
             timeout=30,
