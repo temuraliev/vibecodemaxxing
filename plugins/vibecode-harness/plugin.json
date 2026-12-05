@@ -1,8 +1,8 @@
 {
   "name": "vibecode-harness",
   "displayName": "Vibecode Harness",
-  "description": "Lean frontier-model harness: evidence-first rules, 7 workflow skills, safety guardrails, PreInvocation context-rot guard, and zero-config anti-testwashing verify-on-stop.",
-  "version": "1.3.0",
+  "description": "Curated 10-skill frontier harness: evidence-first rules, SDLC workflow, UI/UX craft, React/Next.js performance, skill authoring, and 3 lifecycle hooks.",
+  "version": "1.4.0",
   "suggestedPrompts": [
     "Настрой компактный AGENTS.md для этого проекта (30–60 строк без воды)",
     "Проведи интервью по новой фиче и составь SPEC.md до написания кода",

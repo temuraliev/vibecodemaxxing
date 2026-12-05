@@ -1,39 +1,43 @@
 # Vibecode Harness
 
-Минималистичный личный харнесс для **Google Antigravity**, очищенный от лишних шаблонов и обёрток.
+Минималистичный личный харнесс для **Google Antigravity** (10 непересекающихся скиллов + 3 нативных хука).
 
 ```text
 plugins/vibecode-harness/
-├── plugin.json                  # Манифест плагина (подключён глобально)
-├── rules/AGENTS.md              # Короткие правила под фронтир-модели + лимит # LESSONS
-├── hooks.json                   # Нативные хуки Antigravity
+├── plugin.json                        # Манифест плагина (подключён глобально)
+├── rules/AGENTS.md                    # Короткие правила под фронтир-модели + лимит # LESSONS
+├── hooks.json                         # Нативные хуки Antigravity
 ├── hooks/
-│   ├── safety-guard.py          # PreToolUse защита опасных shell-команд
-│   ├── session-guard.py         # PreInvocation напоминание о session-handoff при длинной сессии
-│   └── verify-on-stop.py        # Zero-config автопроверка + анти-testwashing при завершении хода
+│   ├── safety-guard.py                # PreToolUse защита опасных shell-команд
+│   ├── session-guard.py               # PreInvocation напоминание о session-handoff при длинной сессии
+│   └── verify-on-stop.py              # Zero-config автопроверка + анти-testwashing при завершении хода
 └── skills/
-    ├── bootstrap-agents-md/     # Сборка/сжатие проектного AGENTS.md (30–60 строк)
-    ├── spec-interview/          # Интервью до кода → SPEC.md
-    ├── plan-tdd/                # Атомарный PLAN.md + Red → Green → Refactor
-    ├── systematic-debug/        # Поиск первопричины бага + регрессионный тест
-    ├── diff-review/             # Скептическое ревью git diff против SPEC.md
-    ├── verify-ui/               # Живая проверка UI в браузере (консоль, сеть, desktop/mobile)
-    └── session-handoff/         # Сброс состояния длинной сессии в HANDOFF.md
+    ├── bootstrap-agents-md/           # Сборка/сжатие проектного AGENTS.md (30–60 строк)
+    ├── spec-interview/                # Интервью до кода → SPEC.md
+    ├── frontend-design/               # DESIGN.md, токены, анти-AI-slop, UX-аудит
+    ├── react-nextjs-best-practices/   # Производительность и архитектура React / Next.js
+    ├── plan-tdd/                      # Атомарный PLAN.md + Red → Green → Refactor
+    ├── systematic-debug/              # Поиск первопричины бага + регрессионный тест
+    ├── verify-ui/                     # Живая проверка UI в браузере (консоль, сеть, desktop/mobile)
+    ├── diff-review/                   # Скептическое ревью git diff против SPEC.md
+    ├── session-handoff/               # Сброс состояния длинной сессии в HANDOFF.md
+    └── skill-creator/                 # Создание новых доменных скиллов без skill shadowing
 scripts/
-└── test-hooks.sh                # Автотесты хуков
+└── test-hooks.sh                      # Автотесты хуков
 ```
 
 ---
 
-## 6-этапный Workflow разработки
+## Workflow разработки (с UI/UX-этапом)
 
 ```text
 0. Constitution (1 раз)  → bootstrap-agents-md → AGENTS.md (30–60 строк)
 1. Research              → Evidence-First + Context7 → RESEARCH.md
-2. Specify & Clarify     → spec-interview / /grill-me → SPEC.md  [Human Gate №1 → новый чат]
-3. Plan & Slice          → /plan + plan-tdd → PLAN.md (задачи по 1–3 файла) [Human Gate №2 → новый чат]
-4. Implement + Checks    → plan-tdd / systematic-debug + safety-guard + verify-on-stop
-5. Independent Review    → verify-ui + diff-review (свежий взгляд) [Human Gate №3 → Merge]
+2. Specify & Clarify     → spec-interview / /grill-me → SPEC.md (+ EGM Goldfish review)
+2.5. Design Contract     → frontend-design → DESIGN.md (токены, типографика, анти-slop)
+3. Plan & Slice          → /plan + plan-tdd → PLAN.md (задачи по 1–3 файла)
+4. Implement + Checks    → plan-tdd + react-nextjs-best-practices + safety-guard + verify-on-stop
+5. Independent Review    → verify-ui + diff-review (свежий взгляд) → Merge
 6. Handoff & Lessons     → session-handoff (HANDOFF.md) + ≤10 строк в # LESSONS
 ```
 
