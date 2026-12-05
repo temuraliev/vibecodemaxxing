@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vibecode Radar</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span class="brand-title">Vibecode Radar</span>
+        </div>
+
+        <nav class="tabs" aria-label="Разделы">
+          <button type="button" class="tab-btn is-active" data-tab="digests" aria-pressed="true">
+            Дайджесты
+          </button>
+          <button type="button" class="tab-btn" data-tab="live" aria-pressed="false">
+            Живая лента
+          </button>
+          <button type="button" class="tab-btn" data-tab="sources" aria-pressed="false">
+            Источники
+          </button>
+        </nav>
+
+        <div class="topbar-meta">
+          <span id="status-pill" class="status-pill">Загрузка…</span>
+          <button
+            id="theme-toggle"
+            type="button"
+            class="icon-btn"
+            aria-label="Переключить тему"
+            title="Переключить светлую/тёмную тему"
+          >
+            Тема
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <!-- TAB 1: Дайджесты -->
+      <section id="tab-digests" class="tab-panel is-active" aria-label="Дайджесты">
+        <div class="digests-layout">
+          <aside class="digests-sidebar">
+            <div class="sidebar-controls">
+              <div class="chip-row" role="group" aria-label="Фильтр типа дайджеста">
+                <button type="button" class="chip is-active" data-digest-filter="all">Все</button>
+                <button type="button" class="chip" data-digest-filter="daily">Daily</button>
+                <button type="button" class="chip" data-digest-filter="weekly">Weekly</button>
+              </div>
+              <input
+                id="digest-search"
+                type="search"
+                class="input"
+                placeholder="Поиск по дайджестам…"
+                aria-label="Поиск по дайджестам"
+              />
+            </div>
+            <div id="digest-list" class="digest-list" role="listbox" aria-label="Список дайджестов"></div>
+          </aside>
+
+          <article id="digest-reader" class="digest-reader" aria-live="polite"></article>
+        </div>
+      </section>
+
+      <!-- TAB 2: Живая лента -->
+      <section id="tab-live" class="tab-panel" hidden aria-label="Живая лента">
+        <div class="toolbar card">
+          <div class="toolbar-row">
+            <div class="chip-row" role="group" aria-label="Период выборки">
+              <button type="button" class="chip is-active" data-live-mode="daily">Daily (36ч)</button>
+              <button type="button" class="chip" data-live-mode="weekly">Weekly (7д)</button>
+            </div>
+
+            <div class="chip-row" role="group" aria-label="Категория">
+              <button type="button" class="chip is-active" data-live-cat="all">Все</button>
+              <button type="button" class="chip" data-live-cat="ai_agents">AI &amp; Агенты</button>
+              <button type="button" class="chip" data-live-cat="frontend_ts">TS / Frontend</button>
+              <button type="button" class="chip" data-live-cat="oss_community">GitHub &amp; OSS</button>
+            </div>
+
+            <div class="toolbar-spacer"></div>
+
+            <label class="checkbox-label" title="Если выключено, завтрашний утренний дайджест не потеряет эти ссылки">
+              <input id="live-mark-seen" type="checkbox" />
+              <span>Отметить просмотренным</span>
+            </label>
+
+            <button id="live-fetch-btn" type="button" class="btn btn-primary">
+              Обновить ленту
+            </button>
+          </div>
+
+          <div class="toolbar-row">
+            <input
+              id="live-search"
+              type="search"
+              class="input"
+              placeholder="Фильтр по заголовку, источнику или сниппету…"
+              aria-label="Фильтр живой ленты"
+            />
+            <span id="live-meta" class="muted-text">Нажмите «Обновить ленту», чтобы опросить все активные источники.</span>
+          </div>
+        </div>
+
+        <div id="live-errors" class="alert alert-warning" hidden></div>
+        <div id="live-list" class="live-list" aria-live="polite"></div>
+      </section>
+
+      <!-- TAB 3: Источники -->
+      <section id="tab-sources" class="tab-panel" hidden aria-label="Управление источниками">
+        <div class="sources-grid">
+          <!-- Add RSS Feed -->
+          <section class="card" aria-labelledby="add-feed-title">
+            <h2 id="add-feed-title" class="section-title">Добавить RSS / Atom источник</h2>
+            <form id="add-feed-form" class="form-grid">
+              <label class="field">
+                <span>URL фида *</span>
+                <input id="new-feed-url" type="url" class="input" required placeholder="https://example.com/feed.xml" />
+              </label>
+              <label class="field">
+                <span>Название *</span>
+                <input id="new-feed-name" type="text" class="input" required placeholder="Название блога или репо" />
+              </label>
+              <label class="field">
+                <span>Категория</span>
+                <select id="new-feed-category" class="input">
+                  <option value="ai_agents">AI &amp; Агенты</option>
+                  <option value="frontend_ts">TS / Frontend</option>
+                  <option value="oss_community">GitHub &amp; OSS</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Макс. записей</span>
+                <input id="new-feed-max" type="number" class="input" min="1" max="50" value="10" />
+              </label>
+              <div class="form-actions">
+                <button id="test-feed-btn" type="button" class="btn btn-secondary">Проверить фид</button>
+                <button type="submit" class="btn btn-primary">Добавить источник</button>
+              </div>
+            </form>
+            <div id="test-feed-result" class="test-result" hidden aria-live="polite"></div>
+          </section>
+
+          <!-- RSS Feeds Table/List -->
+          <section class="card" aria-labelledby="rss-list-title">
+            <div class="section-header">
+              <div>
+                <h2 id="rss-list-title" class="section-title">RSS и Atom фиды</h2>
+                <p id="rss-count-label" class="muted-text"></p>
+              </div>
+              <div class="section-filters">
+                <div class="chip-row" role="group" aria-label="Фильтр фидов по категории">
+                  <button type="button" class="chip is-active" data-src-cat="all">Все</button>
+                  <button type="button" class="chip" data-src-cat="ai_agents">AI &amp; Агенты</button>
+                  <button type="button" class="chip" data-src-cat="frontend_ts">TS / Frontend</button>
+                  <button type="button" class="chip" data-src-cat="oss_community">GitHub &amp; OSS</button>
+                </div>
+                <input id="sources-search" type="search" class="input input-sm" placeholder="Поиск фидов…" aria-label="Поиск фидов" />
+              </div>
+            </div>
+            <div id="rss-list" class="rss-list"></div>
+          </section>
+
+          <!-- Special Sources & Filters -->
+          <div class="special-grid">
+            <section class="card" aria-labelledby="special-sources-title">
+              <h2 id="special-sources-title" class="section-title">Специальные источники</h2>
+              <div id="special-sources-body" class="stack"></div>
+            </section>
+
+            <section class="card" aria-labelledby="gh-queries-title">
+              <h2 id="gh-queries-title" class="section-title">GitHub Trending запросы</h2>
+              <div id="gh-queries-body" class="stack"></div>
+              <form id="add-gh-form" class="inline-form">
+                <input id="new-gh-name" type="text" class="input" placeholder="ID (напр. github_nextjs)" required />
+                <input id="new-gh-query" type="text" class="input" placeholder="Запрос (напр. topic:nextjs)" required />
+                <select id="new-gh-cat" class="input">
+                  <option value="ai_agents">AI &amp; Агенты</option>
+                  <option value="frontend_ts">TS / Frontend</option>
+                  <option value="oss_community">GitHub &amp; OSS</option>
+                </select>
+                <input id="new-gh-stars" type="number" class="input input-num" min="1" value="60" title="Мин. звёзд" />
+                <button type="submit" class="btn btn-secondary">Добавить</button>
+              </form>
+            </section>
+          </div>
+
+          <div class="special-grid">
+            <section class="card" aria-labelledby="keywords-title">
+              <h2 id="keywords-title" class="section-title">Ключевые слова для приоритета</h2>
+              <p class="muted-text">Поднимают релевантные материалы из Hacker News и комьюнити выше в выдаче.</p>
+              <div id="keywords-chips" class="tag-list"></div>
+              <form id="add-kw-form" class="inline-form">
+                <input id="new-kw-input" type="text" class="input" placeholder="Добавить слово (напр. nextjs)" required />
+                <button type="submit" class="btn btn-secondary">Добавить</button>
+              </form>
+            </section>
+
+            <section class="card" aria-labelledby="seen-title">
+              <h2 id="seen-title" class="section-title">Память просмотренного (seen.json)</h2>
+              <p id="seen-stats" class="muted-text">Загрузка…</p>
+              <div class="form-actions">
+                <button type="button" class="btn btn-secondary" data-reset-seen="daily">Сбросить Daily</button>
+                <button type="button" class="btn btn-secondary" data-reset-seen="weekly">Сбросить Weekly</button>
+                <button type="button" class="btn btn-danger" data-reset-seen="all">Сбросить всё</button>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="confirm-dialog" class="dialog">
+      <form method="dialog" class="dialog-body">
+        <h3 id="confirm-title" class="dialog-title">Подтверждение</h3>
+        <p id="confirm-message" class="dialog-message"></p>
+        <div class="dialog-actions">
+          <button type="button" id="confirm-cancel" class="btn btn-secondary">Отмена</button>
+          <button type="button" id="confirm-ok" class="btn btn-danger">Подтвердить</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="chat-dialog" class="dialog dialog-wide">
+      <form id="chat-form" class="dialog-body">
+        <h3 class="dialog-title">Перенести задачу в чат Antigravity</h3>
+
+        <div class="chip-row" role="group" aria-label="Сценарий задачи">
+          <button type="button" class="chip is-active" data-chat-preset="evaluate">Разобрать и оценить</button>
+          <button type="button" class="chip" data-chat-preset="harness">Внедрить в harness</button>
+          <button type="button" class="chip" data-chat-preset="project">Применить в проекте</button>
+        </div>
+
+        <div class="dialog-row">
+          <label class="field">
+            <span>Заголовок чата</span>
+            <input id="chat-title" type="text" class="input" maxlength="90" required />
+          </label>
+          <label class="field">
+            <span>Модель</span>
+            <select id="chat-model" class="input">
+              <option value="pro" selected>Pro (анализ и код)</option>
+              <option value="flash">Flash (быстро)</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Стартовый промпт (можно подправить перед отправкой)</span>
+          <textarea id="chat-prompt" class="input textarea" rows="11" required></textarea>
+        </label>
+
+        <div id="chat-status" class="test-result" hidden aria-live="polite"></div>
+
+        <div class="dialog-actions dialog-actions-between">
+          <button type="button" id="chat-copy-btn" class="btn btn-secondary">Скопировать промпт</button>
+          <div class="dialog-actions-group">
+            <button type="button" id="chat-cancel-btn" class="btn btn-secondary">Отмена</button>
+            <button type="submit" id="chat-submit-btn" class="btn btn-primary">Запустить чат в Antigravity</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

@@ -13,7 +13,8 @@
 - Optional: explore 2–3 quick layout variations in **Google Stitch** or **Figma** before writing code.
 
 ## Step 3: `DESIGN.md` Contract (Once per Project)
-- Attach the 2–3 reference screenshots and draft a concise `DESIGN.md` (~40–70 lines):
+- **Fast bootstrap (`awesome-design-md`):** Optionally browse or fetch 1–2 matching brand design-system breakdowns from `VoltAgent/awesome-design-md` (134 real sites) via `gh api repos/VoltAgent/awesome-design-md/contents/design-md/<brand>/DESIGN.md -H "Accept: application/vnd.github.raw"` instead of drafting tokens from a blank page.
+- Attach the reference screenshots / fetched breakdown and distill a concise project `DESIGN.md` (~40–70 lines) tailored to the brand:
   - One aesthetic direction (e.g., editorial minimal, Swiss technical, clean studio).
   - Semantic CSS variable tokens (neutral base + at most **1** primary accent color).
   - Font pairing + type scale + spacing/radius scale (`4/8/16/24/32px`).

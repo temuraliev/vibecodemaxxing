@@ -1,0 +1,210 @@
+{
+  "rss_feeds": [
+    {
+      "id": "openai_news",
+      "name": "OpenAI News",
+      "category": "ai_agents",
+      "url": "https://openai.com/news/rss.xml",
+      "max_items": 10
+    },
+    {
+      "id": "anthropic_news",
+      "name": "Anthropic News",
+      "category": "ai_agents",
+      "url": "https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_anthropic_news.xml",
+      "max_items": 10
+    },
+    {
+      "id": "anthropic_eng",
+      "name": "Anthropic Engineering",
+      "category": "ai_agents",
+      "url": "https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_anthropic_engineering.xml",
+      "max_items": 10
+    },
+    {
+      "id": "claude_code_releases",
+      "name": "Claude Code Releases",
+      "category": "ai_agents",
+      "url": "https://github.com/anthropics/claude-code/releases.atom",
+      "max_items": 10
+    },
+    {
+      "id": "mcp_spec_releases",
+      "name": "MCP Spec Releases",
+      "category": "ai_agents",
+      "url": "https://github.com/modelcontextprotocol/modelcontextprotocol/releases.atom",
+      "max_items": 10
+    },
+    {
+      "id": "deepmind_blog",
+      "name": "Google DeepMind Blog",
+      "category": "ai_agents",
+      "url": "https://deepmind.google/blog/rss.xml",
+      "max_items": 10
+    },
+    {
+      "id": "simon_willison",
+      "name": "Simon Willison's Weblog",
+      "category": "ai_agents",
+      "url": "https://simonwillison.net/atom/everything/",
+      "max_items": 15
+    },
+    {
+      "id": "vercel_blog",
+      "name": "Vercel Blog",
+      "category": "frontend_ts",
+      "url": "https://vercel.com/atom",
+      "max_items": 6
+    },
+    {
+      "id": "nextjs_blog",
+      "name": "Next.js Blog",
+      "category": "frontend_ts",
+      "url": "https://nextjs.org/feed.xml",
+      "max_items": 10
+    },
+    {
+      "id": "react_blog",
+      "name": "React Blog",
+      "category": "frontend_ts",
+      "url": "https://react.dev/rss.xml",
+      "max_items": 10
+    },
+    {
+      "id": "ts_blog",
+      "name": "TypeScript Blog",
+      "category": "frontend_ts",
+      "url": "https://devblogs.microsoft.com/typescript/feed/",
+      "max_items": 10
+    },
+    {
+      "id": "tailwind_blog",
+      "name": "Tailwind CSS Blog",
+      "category": "frontend_ts",
+      "url": "https://tailwindcss.com/feeds/feed.xml",
+      "max_items": 10
+    },
+    {
+      "id": "web_dev",
+      "name": "web.dev Blog",
+      "category": "frontend_ts",
+      "url": "https://web.dev/static/blog/feed.xml",
+      "max_items": 10
+    },
+    {
+      "id": "chrome_devs",
+      "name": "Chrome for Developers Blog",
+      "category": "frontend_ts",
+      "url": "https://developer.chrome.com/static/blog/feed.xml",
+      "max_items": 10
+    }
+  ],
+  "antigravity_changelog": {
+    "enabled": true,
+    "url": "https://antigravity.google/docs/changelog.md",
+    "category": "ai_agents"
+  },
+  "hacker_news": {
+    "enabled": true,
+    "min_points": 180,
+    "max_items": 20,
+    "category": "oss_community"
+  },
+  "lobsters": {
+    "enabled": true,
+    "min_score": 15,
+    "max_items": 15,
+    "allowed_tags": [
+      "ai",
+      "javascript",
+      "typescript",
+      "web",
+      "css",
+      "browsers",
+      "release",
+      "programming",
+      "devtools",
+      "practices"
+    ],
+    "category": "oss_community"
+  },
+  "github_trending": {
+    "enabled": true,
+    "window_days": {
+      "daily": 10,
+      "weekly": 14
+    },
+    "trending_pages": [
+      {
+        "name": "github_trending_all",
+        "language": "",
+        "category": "oss_community",
+        "max_items": 12,
+        "enabled": true
+      },
+      {
+        "name": "github_trending_ts",
+        "language": "typescript",
+        "category": "frontend_ts",
+        "max_items": 12,
+        "enabled": true
+      }
+    ],
+    "queries": [
+      {
+        "name": "github_ai_skills_agents",
+        "category": "ai_agents",
+        "q": "agent OR mcp OR skill OR harness OR claude-code OR antigravity in:name,description,topics",
+        "min_stars": 150,
+        "max_items": 10,
+        "enabled": true
+      },
+      {
+        "name": "github_typescript_new",
+        "category": "frontend_ts",
+        "q": "language:TypeScript",
+        "min_stars": 100,
+        "max_items": 10,
+        "enabled": true
+      }
+    ]
+  },
+  "keywords_boost": [
+    "ai",
+    "agent",
+    "llm",
+    "mcp",
+    "claude",
+    "gemini",
+    "openai",
+    "anthropic",
+    "antigravity",
+    "typescript",
+    "next.js",
+    "nextjs",
+    "react",
+    "tailwind",
+    "css",
+    "browser",
+    "devtools",
+    "harness",
+    "eval",
+    "coding",
+    "skill",
+    "skills",
+    "plugin",
+    "plugins",
+    "generative ui"
+  ],
+  "exclude_keywords": [
+    "vertex ai",
+    "gemini enterprise",
+    "cloud run",
+    "google pay",
+    "sponsors-only",
+    "public servants",
+    "quarterly report",
+    "jira webhook",
+    "enterprise saas"
+  ]
+}

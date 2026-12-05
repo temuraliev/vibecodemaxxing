@@ -12,16 +12,16 @@ Build modular, high-precision `SKILL.md` skills that trigger accurately and stay
 - **Global Workflow Skills** (universal across repos): place in the global plugin `skills/` directory.
 - Keep active skills lean (~10–15 curated, non-overlapping skills max).
 
-## 2. Author Precision YAML Frontmatter
+## 2. Author Precision YAML Frontmatter (Context Pointer Discipline)
 - `name`: lowercase kebab-case matching the directory name.
-- `description`: written in third person, concise and unambiguous. Must include:
-  - **Positive triggers**: concrete scenarios and keywords (`Use when...`).
-  - **Negative exclusions**: explicit boundaries (`Do NOT use for...`) so it never collides with adjacent skills.
+- `description`: written in third person, concise and unambiguous (every word costs context load on every turn):
+  - **Front-load** the leading trigger verb/keyword and use **one trigger per genuinely distinct branch** (collapse synonyms that rename the same case).
+  - **Positive & Negative bounds:** state concrete triggers (`Use when...`) and explicit exclusions (`Do NOT use for...`), cutting any prose or identity the body already carries.
 
-## 3. Apply Progressive Disclosure
-- Keep `SKILL.md` concise (target **under 120–250 lines**) — treat it as an actionable runbook, not a textbook.
-- Put bulky templates, checklists, or domain manuals in `references/` and link to them with relative paths so they load only when needed.
-- Offload deterministic validation, parsing, or formatting into executable `scripts/` rather than having the LLM re-invent commands each turn.
+## 3. Apply Progressive Disclosure (3-Tier Hierarchy)
+- **Tier 1 (Ordered steps):** keep `SKILL.md` lean (**under 120–250 lines**) as an actionable execution runbook.
+- **Tier 2 (In-file reference):** put core rubrics/rules consulted on every run directly inside `SKILL.md`.
+- **Tier 3 (Disclosed `references/` & `scripts/`):** push bulky templates, manuals, or deterministic scripts into sibling files behind sharp context pointers (`When X happens, read references/Y.md`) so they spend zero context until triggered.
 
 ## 4. Collision & Trigger Audit
 - Compare the new `description` against all currently active skills to eliminate overlap.

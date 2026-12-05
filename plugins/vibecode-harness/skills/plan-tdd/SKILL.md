@@ -24,3 +24,9 @@ Turn clear requirements or `SPEC.md` into verified, working code through small a
 5. **Final Verification Gate**:
    - Run `./scripts/verify.sh` (if present) or the full typecheck + lint + test suite after the final edit.
    - Never report completion while any check fails. Recommend running `diff-review` before commit/PR.
+
+## Architecture Discipline (Deep Modules)
+- Prefer **deep modules** (simple public interface, rich implementation) over chains of shallow pass-through wrappers.
+- Apply the **deletion test**: if removing a helper/wrapper concentrates logic cleanly rather than scattering complexity, inline or delete it.
+- Follow **"one adapter = hypothetical seam, two = real"** — do not invent abstract interfaces or DI layers for a single implementation.
+- **Test the public interface**, not internal helper splits, so refactoring internals stays cheap and tests remain durable.
