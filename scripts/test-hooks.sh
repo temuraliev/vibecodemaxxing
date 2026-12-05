@@ -6,6 +6,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 PLUGIN_DIR="$REPO_ROOT/plugins/vibecode-harness"
 SAFETY_HOOK="$PLUGIN_DIR/hooks/safety-guard.py"
 VERIFY_HOOK="$PLUGIN_DIR/hooks/verify-on-stop.py"
+SESSION_HOOK="$PLUGIN_DIR/hooks/session-guard.py"
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
@@ -40,7 +41,7 @@ jq empty "$PLUGIN_DIR/plugin.json"
 echo "✅ plugin.json valid JSON"
 jq empty "$PLUGIN_DIR/hooks.json"
 echo "✅ hooks.json valid JSON"
-/usr/bin/python3 -m py_compile "$SAFETY_HOOK" "$VERIFY_HOOK"
+/usr/bin/python3 -m py_compile "$SAFETY_HOOK" "$VERIFY_HOOK" "$SESSION_HOOK"
 echo "✅ Python hooks pass py_compile"
 
 echo ""
@@ -229,6 +230,44 @@ git -C "$CHEAT_REPO" checkout -- src/app.ts
 echo "@ts-ignore" >> "$CHEAT_REPO/README.md"
 res="$(run_stop_hook "$CHEAT_REPO" "NO_TOOL_CALL" false)"
 assert_eq "stop when @ts-ignore is only in README.md" "stop" "$(echo "$res" | jq -r '.decision')"
+
+echo ""
+echo "--- 6. PreInvocation Session Guard Tests ---"
+SESSION_STATE="$TMP_DIR/session-state.json"
+EMPTY_TRANSCRIPT="$TMP_DIR/small.jsonl"
+BIG_TRANSCRIPT="$TMP_DIR/big.jsonl"
+/usr/bin/python3 -c "open('$EMPTY_TRANSCRIPT', 'wb').write(b'x' * 1000)"
+/usr/bin/python3 -c "open('$BIG_TRANSCRIPT', 'wb').write(b'x' * 350000)"
+
+run_session_guard() {
+  local conv_id="$1"
+  local steps="$2"
+  local transcript="$3"
+  local disabled="${4:-}"
+  jq -nc \
+    --arg conv "$conv_id" \
+    --argjson steps "$steps" \
+    --arg tp "$transcript" \
+    '{conversationId:$conv,initialNumSteps:$steps,transcriptPath:$tp,hookEventName:"PreInvocation"}' \
+    | VIBECODE_SESSION_STATE_FILE="$SESSION_STATE" VIBECODE_SESSION_GUARD="$disabled" /usr/bin/python3 "$SESSION_HOOK"
+}
+
+res="$(run_session_guard "conv-session-1" 10 "$EMPTY_TRANSCRIPT")"
+assert_eq "session guard silent below threshold" "0" "$(echo "$res" | jq '(.injectSteps // []) | length')"
+
+res="$(run_session_guard "conv-session-1" 75 "$EMPTY_TRANSCRIPT")"
+assert_eq "session guard injects on >=70 steps" "1" "$(echo "$res" | jq '(.injectSteps // []) | length')"
+assert_contains "session guard mentions session-handoff" "session-handoff" "$(echo "$res" | jq -r '.injectSteps[0].systemMessage.systemMessage')"
+assert_contains "session guard includes user_markdown" "HANDOFF.md" "$(echo "$res" | jq -r '.injectSteps[0].systemMessage.metadata.user_markdown')"
+
+res="$(run_session_guard "conv-session-1" 80 "$EMPTY_TRANSCRIPT")"
+assert_eq "session guard fires only once per conversation" "0" "$(echo "$res" | jq '(.injectSteps // []) | length')"
+
+res="$(run_session_guard "conv-session-2" 5 "$BIG_TRANSCRIPT")"
+assert_eq "session guard injects on >=300KB transcript" "1" "$(echo "$res" | jq '(.injectSteps // []) | length')"
+
+res="$(run_session_guard "conv-session-3" 90 "$BIG_TRANSCRIPT" "0")"
+assert_eq "session guard respects VIBECODE_SESSION_GUARD=0" "0" "$(echo "$res" | jq '(.injectSteps // []) | length')"
 
 echo ""
 echo "🎉 All harness checks passed ($PASS_COUNT assertions + JSON/syntax checks)."

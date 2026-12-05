@@ -30,4 +30,5 @@ These rules target failure modes that still trip frontier models. Keep project-s
 
 ## 7. Compounding Lessons (`# LESSONS`)
 - When the user corrects a recurring project mistake or preference, offer to add a single-line rule under `# LESSONS` in the project's `AGENTS.md` (only if removing it would cause the mistake again).
+- **Anti-bloat cap:** Keep `# LESSONS` to **10 lines max** (and the whole project `AGENTS.md` under ~60–80 lines). Whenever a lesson can be enforced by a linter, TS compiler option, test, or hook, move it there and delete the line; move workflow-specific rules into a `SKILL.md`; prune stale entries when at the cap.
 
