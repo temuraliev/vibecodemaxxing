@@ -22,9 +22,18 @@ plugins/vibecode-harness/
     ├── diff-review/                   # Скептическое ревью git diff против SPEC.md
     ├── session-handoff/               # Сброс состояния длинной сессии в HANDOFF.md
     └── skill-creator/                 # Создание новых доменных скиллов без skill shadowing
+docs/
+└── code-workflow.md                   # Полный гайд: 6 этапов, оркестрирование, команды и Git
 scripts/
 └── test-hooks.sh                      # Автотесты хуков
 ```
+
+---
+
+## Шпаргалки Workflow
+
+* **Код, оркестрирование (EGM), `/`‑команды и Git:** [docs/code-workflow.md](./docs/code-workflow.md)
+* **UI/UX-дизайн (референсы, `DESIGN.md`, `21st.dev`, полировка):** [ui-workflow.md](./plugins/vibecode-harness/skills/frontend-design/references/ui-workflow.md) + [craft-motion-stress.md](./plugins/vibecode-harness/skills/frontend-design/references/craft-motion-stress.md)
 
 ---
 
