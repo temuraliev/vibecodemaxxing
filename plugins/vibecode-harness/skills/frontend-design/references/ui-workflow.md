@@ -8,9 +8,12 @@
 - Draft real section order, 5-second hero headline, and copy (no Lorem Ipsum).
 - **Gate #1:** Confirm structure and copy with the user before styling.
 
-## Step 2: Visual References Instead of Blank-Canvas Prompts
+## Step 2: Visual References & Rapid Prototyping (`Google Stitch`)
 - Collect **2–3 screenshots** from **Mobbin** (proven UX flows) and strong domain references, noting in 1 line what to borrow from each (spacing/air, typography, pricing layout, hero framing).
-- Optional: explore 2–3 quick layout variations in **Google Stitch** or **Figma** before writing code.
+- **Google Stitch (`stitch.withgoogle.com`) decision rule:**
+  - **Use Stitch before coding** for new client landing pages, marketing sites, or greenfield MVPs where visual direction isn't locked: generate **2–3 layout concepts** in minutes and get visual sign-off before touching React/Next.js.
+  - **Skip Stitch** for internal tools, dashboards, features inside an existing app, or when a clear style reference / `VoltAgent/awesome-design-md` template is already chosen.
+  - **Handoff rule:** Never dump raw Stitch HTML/DOM blindly into production — pass the approved screenshot (or pull Design DNA via Stitch MCP if connected) into Step 3 (`DESIGN.md`) and rebuild cleanly with `shadcn/ui` and real interactive states.
 
 ## Step 3: `DESIGN.md` Contract (Once per Project)
 - **Fast bootstrap (`awesome-design-md`):** Optionally browse or fetch 1–2 matching brand design-system breakdowns from `VoltAgent/awesome-design-md` (134 real sites) via `gh api repos/VoltAgent/awesome-design-md/contents/design-md/<brand>/DESIGN.md -H "Accept: application/vnd.github.raw"` instead of drafting tokens from a blank page.
