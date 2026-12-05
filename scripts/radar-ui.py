@@ -8,10 +8,8 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import mimetypes
-import os
 from pathlib import Path
 import re
-import shutil
 import ssl
 import subprocess
 import sys
@@ -31,100 +29,6 @@ SIDECARS_DIR = Path.home() / ".gemini" / "config" / "sidecars"
 MAX_BODY_BYTES = 512 * 1024
 USER_AGENT = "VibecodeRadar/1.0"
 ALLOWED_CATEGORIES = {"ai_agents", "frontend_ts", "oss_community"}
-ALLOWED_MODELS = {"pro", "flash", "flash_lite"}
-AGENTAPI_FALLBACK = Path.home() / ".gemini" / "antigravity" / "bin" / "agentapi"
-
-
-def find_agentapi_bin() -> Optional[str]:
-    found = shutil.which("agentapi")
-    if found:
-        return found
-    if AGENTAPI_FALLBACK.is_file():
-        return str(AGENTAPI_FALLBACK)
-    return None
-
-
-def has_chat_bridge() -> bool:
-    has_ls = bool(os.environ.get("ANTIGRAVITY_LS_ADDRESS") and os.environ.get("ANTIGRAVITY_CSRF_TOKEN"))
-    return has_ls or (find_agentapi_bin() is not None)
-
-
-def create_antigravity_chat(title: str, prompt: str, model: str = "pro") -> Dict[str, Any]:
-    """Create a new Antigravity conversation via ConversationService or agentapi CLI."""
-    clean_prompt = str(prompt or "").strip()[:12000]
-    if not clean_prompt:
-        return {"ok": False, "error": "Промпт не может быть пустым."}
-
-    clean_title = re.sub(r"\s+", " ", str(title or "").strip())[:90] or "Задача из Vibecode Radar"
-    clean_model = model if model in ALLOWED_MODELS else "pro"
-
-    ls_addr = os.environ.get("ANTIGRAVITY_LS_ADDRESS", "").strip()
-    csrf = os.environ.get("ANTIGRAVITY_CSRF_TOKEN", "").strip()
-    project_id = os.environ.get("ANTIGRAVITY_PROJECT_ID", "").strip()
-
-    ls_error = ""
-    if ls_addr and csrf:
-        payload: Dict[str, Any] = {
-            "title": clean_title,
-            "model": clean_model,
-            "tags": ["radar"],
-            "prompt": [{"text": clean_prompt}],
-        }
-        if project_id:
-            payload["projectId"] = project_id
-        url = f"http://{ls_addr}/product.v1.ConversationService/CreateConversation"
-        req = urllib.request.Request(
-            url,
-            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json",
-                "Connect-Protocol-Version": "1",
-                "x-antigravity-csrf-token": csrf,
-            },
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                res_data = json.loads(resp.read().decode("utf-8"))
-                conv_id = ((res_data.get("conversation") or {}).get("id")) or ""
-                return {
-                    "ok": True,
-                    "method": "conversation_service",
-                    "conversation_id": conv_id,
-                    "title": clean_title,
-                }
-        except Exception as exc:
-            ls_error = str(exc)
-
-    agentapi_bin = find_agentapi_bin()
-    if agentapi_bin:
-        cmd = [
-            agentapi_bin,
-            "new-conversation",
-            f"--model={clean_model}",
-            f"--title={clean_title}",
-            "--",
-            clean_prompt,
-        ]
-        try:
-            res = subprocess.run(cmd, capture_output=True, text=True, timeout=15, check=False)
-            if res.returncode == 0:
-                return {
-                    "ok": True,
-                    "method": "agentapi",
-                    "conversation_id": "",
-                    "title": clean_title,
-                    "output": res.stdout.strip(),
-                }
-            cli_err = res.stderr.strip() or res.stdout.strip() or f"exit {res.returncode}"
-            return {"ok": False, "error": f"{ls_error}; agentapi: {cli_err}".strip("; ")}
-        except Exception as exc:
-            return {"ok": False, "error": f"{ls_error}; agentapi: {exc}".strip("; ")}
-
-    return {
-        "ok": False,
-        "error": ls_error or "Нет подключения к Antigravity (ни ConversationService, ни agentapi).",
-    }
 
 
 def local_tag(tag: str) -> str:
@@ -353,7 +257,6 @@ def make_handler(port: int):
                             "seen_daily": len(seen["daily"]),
                             "seen_weekly": len(seen["weekly"]),
                             "port": port,
-                            "chat_bridge": has_chat_bridge(),
                             "automations": {
                                 "daily": (SIDECARS_DIR / "daily-tech-signal" / "sidecar.json").is_file(),
                                 "weekly": (SIDECARS_DIR / "weekly-tech-deep-dive" / "sidecar.json").is_file(),
@@ -465,18 +368,6 @@ def make_handler(port: int):
                 tmp.write_text(json.dumps(seen, ensure_ascii=False, indent=2), encoding="utf-8")
                 tmp.replace(SEEN_PATH)
                 self.send_json(HTTPStatus.OK, {"ok": True})
-                return
-
-            if path == "/api/send-to-chat":
-                prompt = str(body.get("prompt") or "").strip()
-                if not prompt:
-                    self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Промпт не может быть пустым."})
-                    return
-                title = str(body.get("title") or "").strip()
-                model = str(body.get("model") or "pro").strip()
-                result = create_antigravity_chat(title=title, prompt=prompt, model=model)
-                status = HTTPStatus.OK if result.get("ok") else HTTPStatus.BAD_GATEWAY
-                self.send_json(status, result)
                 return
 
             self.send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})

@@ -16,7 +16,6 @@
     liveCategory: "all",
     liveQuery: "",
     liveItems: [],
-    liveVisibleItems: [],
     liveErrors: [],
     liveLoading: false,
     sources: null,
@@ -24,9 +23,6 @@
     sourceQuery: "",
     status: null,
     confirmCallback: null,
-    digestActions: [],
-    chatItem: null,
-    chatPreset: "evaluate",
   };
 
   const $ = (sel) => document.querySelector(sel);
@@ -100,148 +96,12 @@
     return html;
   }
 
-  function stripInlineMarkdown(text) {
-    return String(text || "")
-      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, "$1")
-      .replace(/`\[(?:🟢|🟡|⚪|⚡)[^\]]*\]`/g, "")
-      .replace(/`([^`]+)`/g, "$1")
-      .replace(/\*\*([^*]+)\*\*/g, "$1")
-      .replace(/\s+/g, " ")
-      .trim();
-  }
-
-  function extractDigestItemMeta(rawItemLines, section) {
-    const joined = rawItemLines.join(" ");
-    const linkMatch = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/.exec(joined);
-    const verdictMatch = /`(\[(?:🟢|🟡|⚪)[^\]]+\])`/.exec(joined);
-    const firstLinePlain = stripInlineMarkdown(rawItemLines[0] || "");
-    const title = linkMatch ? stripInlineMarkdown(linkMatch[1]) : firstLinePlain.slice(0, 120);
-    const url = linkMatch ? linkMatch[2] : "";
-    const verdict = verdictMatch ? verdictMatch[1].replace(/^\[|\]$/g, "") : "";
-
-    let howToApply = "";
-    let payoff = "";
-    const summaryParts = [];
-    for (let idx = 1; idx < rawItemLines.length; idx += 1) {
-      const plain = stripInlineMarkdown(rawItemLines[idx]);
-      if (!plain) continue;
-      if (plain.startsWith("Как применить:")) {
-        howToApply = plain.replace(/^Как применить:\s*/, "");
-      } else if (plain.startsWith("Что даст:")) {
-        payoff = plain.replace(/^Что даст:\s*/, "");
-      } else {
-        summaryParts.push(plain);
-      }
-    }
-    return {
-      title,
-      url,
-      verdict,
-      section: stripInlineMarkdown(section || ""),
-      summary: summaryParts.join(" ") || firstLinePlain,
-      howToApply,
-      payoff,
-    };
-  }
-
-  function buildTaskPrompt(item, preset) {
-    const lines = [
-      `Проанализируй материал из нашего Vibecode Tech Radar с опорой на профиль разработчика (\`~/Documents/Vibecodemaxxing/radar/profile.md\`) и текущий харнесс (\`~/Documents/Vibecodemaxxing/plugins/vibecode-harness\`).`,
-      "",
-      "## Источник",
-      `- **Тема:** ${item.title || "Без названия"}`,
-    ];
-    if (item.url) lines.push(`- **Ссылка:** ${item.url}`);
-    if (item.section) lines.push(`- **Раздел:** ${item.section}`);
-    if (item.verdict) lines.push(`- **Предварительный вердикт:** ${item.verdict}`);
-    if (item.summary) lines.push(`- **Суть:** ${item.summary}`);
-    if (item.howToApply) lines.push(`- **Идея применения из дайджеста:** ${item.howToApply}`);
-    if (item.payoff) lines.push(`- **Ожидаемая польза:** ${item.payoff}`);
-
-    lines.push("", "## Задача");
-    if (preset === "harness") {
-      lines.push(
-        "1. Изучи первоисточник по ссылке (README, документацию, релиз-ноты — не гадай по памяти).",
-        "2. Сверься с текущими скиллами, агентами, хуками и `rules/AGENTS.md` в `~/Documents/Vibecodemaxxing/plugins/vibecode-harness` (чтобы не дублировать существующее и не раздувать контекст).",
-        "3. Выдай чёткий минимальный план изменений (какие именно файлы/строки стоит обновить или добавить и как проверить через `scripts/test-hooks.sh`).",
-        "4. НЕ вноси правки в файлы до моего подтверждения — сначала покажи план, пользу и компромиссы."
-      );
-    } else if (preset === "project") {
-      lines.push(
-        "1. Изучи первоисточник по ссылке (официальные доки / примеры / код).",
-        "2. Вытащи конкретные рабочие паттерны, настройки или чеклист, которые можно применить в наших веб-проектах на TypeScript + Next.js (App Router) + React + Tailwind CSS.",
-        "3. Предложи минимальный практичный план внедрения без лишних абстракций и усложнений.",
-        "4. Укажи, какую реальную выгоду (скорость, качество UI, надёжность, DX) это даст на практике."
-      );
-    } else {
-      lines.push(
-        "1. Изучи первоисточник по ссылке (официальную страницу, репозиторий или релиз-ноты — опирайся только на проверенные факты).",
-        "2. Сопоставь с нашим текущим стеком и `vibecode-harness`: пересекается ли с тем, что у нас уже есть, или закрывает реальный пробел?",
-        "3. Дай честный вердикт: **внедрять сейчас / забрать точечно / пропустить** — с конкретной выгодой и трудозатратами.",
-        "4. Если стоит действовать дальше — предложи 1–2 конкретных следующих шага, но файлы пока не редактируй."
-      );
-    }
-
-    lines.push(
-      "",
-      "## Правила",
-      "- Отвечай на русском, кратко и по делу.",
-      "- Evidence-First: не додумывай детали API/репозитория, которые не прочитал вживую.",
-      "- Simplicity First: никакого раздувания контекста и лишних обёрток."
-    );
-    return lines.join("\n");
-  }
-
-  function defaultPresetForItem(item) {
-    const sec = (item.section || "").toLowerCase();
-    const text = `${item.title || ""} ${item.howToApply || ""} ${item.summary || ""}`.toLowerCase();
-    if (
-      sec.includes("vibecode-harness") ||
-      ((item.verdict || "").startsWith("🟢") &&
-        (text.includes("harness") || text.includes("skill") || text.includes("design.md") || text.includes("frontend-design")))
-    ) {
-      return "harness";
-    }
-    return "evaluate";
-  }
-
-  function openChatDialog(item) {
-    state.chatItem = item;
-    const preset = defaultPresetForItem(item);
-    state.chatPreset = preset;
-    $$("[data-chat-preset]").forEach((b) => b.classList.toggle("is-active", b.dataset.chatPreset === preset));
-    const cleanTitle = (item.title || "Задача из радара").replace(/\s+/g, " ").trim();
-    $("#chat-title").value = `Radar: ${cleanTitle}`.slice(0, 90);
-    $("#chat-prompt").value = buildTaskPrompt(item, preset);
-    const statusEl = $("#chat-status");
-    statusEl.hidden = true;
-    statusEl.textContent = "";
-    $("#chat-submit-btn").disabled = false;
-    $("#chat-dialog").showModal();
-  }
-
   function renderMarkdown(mdText) {
-    state.digestActions = [];
     const lines = String(mdText || "").split(/\r?\n/);
     const out = [];
     let listType = null;
-    let currentSection = "";
-    let currentItemLines = null;
-
-    const flushListItem = () => {
-      if (!currentItemLines) return;
-      const meta = extractDigestItemMeta(currentItemLines, currentSection);
-      const idx = state.digestActions.length;
-      state.digestActions.push(meta);
-      const bodyHtml = currentItemLines.map((l) => formatInlineMarkdown(escapeHtml(l))).join("<br>");
-      out.push(
-        `<li>${bodyHtml}<div class="item-actions"><button type="button" class="btn btn-ghost btn-sm js-send-digest-item" data-idx="${idx}">В чат Antigravity →</button></div></li>`
-      );
-      currentItemLines = null;
-    };
 
     const closeList = () => {
-      flushListItem();
       if (listType) {
         out.push(listType === "ol" ? "</ol>" : "</ul>");
         listType = null;
@@ -261,39 +121,40 @@
       if (headingMatch) {
         closeList();
         const level = headingMatch[1].length;
-        if (level === 2) currentSection = headingMatch[2];
         out.push(`<h${level}>${formatInlineMarkdown(escapeHtml(headingMatch[2]))}</h${level}>`);
         continue;
       }
 
       const olMatch = /^\d+\.\s+(.+)$/.exec(trimmed);
       if (olMatch) {
-        flushListItem();
         if (listType !== "ol") {
           closeList();
           out.push("<ol>");
           listType = "ol";
         }
-        currentItemLines = [olMatch[1]];
+        out.push(`<li>${formatInlineMarkdown(escapeHtml(olMatch[1]))}</li>`);
         continue;
       }
 
       const ulMatch = /^[-*]\s+(.+)$/.exec(trimmed);
       if (ulMatch) {
-        flushListItem();
         if (listType !== "ul") {
           closeList();
           out.push("<ul>");
           listType = "ul";
         }
-        currentItemLines = [ulMatch[1]];
+        out.push(`<li>${formatInlineMarkdown(escapeHtml(ulMatch[1]))}</li>`);
         continue;
       }
 
       // Indented continuation inside list item
-      if (listType && currentItemLines && /^\s{2,}/.test(line)) {
-        currentItemLines.push(trimmed);
-        continue;
+      if (listType && /^\s{2,}/.test(line)) {
+        const last = out.pop();
+        if (last && last.endsWith("</li>")) {
+          out.push(`${last.slice(0, -5)}<br>${formatInlineMarkdown(escapeHtml(trimmed))}</li>`);
+          continue;
+        }
+        if (last) out.push(last);
       }
 
       closeList();
@@ -387,9 +248,8 @@
       return;
     }
 
-    state.liveVisibleItems = items;
     listEl.innerHTML = items
-      .map((it, idx) => {
+      .map((it) => {
         const cat = CATEGORY_LABELS[it.category] || it.category;
         const dateStr = it.published_at ? new Date(it.published_at).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" }) : "";
         const scoreBadge = it.score !== null && it.score !== undefined ? `<span class="badge badge-accent">★ ${escapeHtml(it.score)}</span>` : "";
@@ -405,9 +265,6 @@
               <a href="${safeUrl(it.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(it.title)}</a>
             </div>
             ${it.snippet ? `<p class="feed-card-snippet">${escapeHtml(it.snippet)}</p>` : ""}
-            <div class="item-actions">
-              <button type="button" class="btn btn-ghost btn-sm js-send-live-item" data-idx="${idx}">В чат Antigravity →</button>
-            </div>
           </article>
         `;
       })
@@ -924,85 +781,6 @@
         } catch (err) {
           showToast(err.message);
         }
-      }
-    });
-
-    // Send-to-chat triggers in Digests and Live Feed
-    $("#digest-reader").addEventListener("click", (e) => {
-      const btn = e.target.closest(".js-send-digest-item");
-      if (!btn) return;
-      const item = state.digestActions[Number(btn.dataset.idx)];
-      if (item) openChatDialog(item);
-    });
-    $("#live-list").addEventListener("click", (e) => {
-      const btn = e.target.closest(".js-send-live-item");
-      if (!btn) return;
-      const raw = state.liveVisibleItems[Number(btn.dataset.idx)];
-      if (!raw) return;
-      openChatDialog({
-        title: raw.title,
-        url: raw.url,
-        section: raw.source_name,
-        summary: raw.snippet,
-      });
-    });
-
-    // Chat task dialog controls
-    $$("[data-chat-preset]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        if (!state.chatItem) return;
-        state.chatPreset = btn.dataset.chatPreset;
-        $$("[data-chat-preset]").forEach((b) => b.classList.toggle("is-active", b === btn));
-        $("#chat-prompt").value = buildTaskPrompt(state.chatItem, state.chatPreset);
-      });
-    });
-
-    $("#chat-cancel-btn").addEventListener("click", () => {
-      $("#chat-dialog").close();
-    });
-
-    $("#chat-copy-btn").addEventListener("click", async () => {
-      try {
-        await navigator.clipboard.writeText($("#chat-prompt").value);
-        showToast("Промпт скопирован");
-      } catch (_) {
-        showToast("Не удалось скопировать промпт");
-      }
-    });
-
-    $("#chat-prompt").addEventListener("keydown", (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-        e.preventDefault();
-        $("#chat-form").requestSubmit();
-      }
-    });
-
-    $("#chat-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const submitBtn = $("#chat-submit-btn");
-      const statusEl = $("#chat-status");
-      const title = $("#chat-title").value.trim();
-      const prompt = $("#chat-prompt").value.trim();
-      const model = $("#chat-model").value;
-      if (!prompt) return;
-
-      submitBtn.disabled = true;
-      submitBtn.textContent = "Запускаем…";
-      statusEl.hidden = true;
-      try {
-        const res = await api("/api/send-to-chat", {
-          method: "POST",
-          body: JSON.stringify({ title, prompt, model }),
-        });
-        $("#chat-dialog").close();
-        showToast(`Чат «${res.title || title}» создан в Antigravity — открой его слева!`);
-      } catch (err) {
-        statusEl.hidden = false;
-        statusEl.className = "test-result is-err";
-        statusEl.textContent = `Не удалось создать чат: ${err.message}. Можно скопировать промпт кнопкой ниже.`;
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = "Запустить чат в Antigravity";
       }
     });
   }

@@ -226,47 +226,6 @@
       </form>
     </dialog>
 
-    <dialog id="chat-dialog" class="dialog dialog-wide">
-      <form id="chat-form" class="dialog-body">
-        <h3 class="dialog-title">Перенести задачу в чат Antigravity</h3>
-
-        <div class="chip-row" role="group" aria-label="Сценарий задачи">
-          <button type="button" class="chip is-active" data-chat-preset="evaluate">Разобрать и оценить</button>
-          <button type="button" class="chip" data-chat-preset="harness">Внедрить в harness</button>
-          <button type="button" class="chip" data-chat-preset="project">Применить в проекте</button>
-        </div>
-
-        <div class="dialog-row">
-          <label class="field">
-            <span>Заголовок чата</span>
-            <input id="chat-title" type="text" class="input" maxlength="90" required />
-          </label>
-          <label class="field">
-            <span>Модель</span>
-            <select id="chat-model" class="input">
-              <option value="pro" selected>Pro (анализ и код)</option>
-              <option value="flash">Flash (быстро)</option>
-            </select>
-          </label>
-        </div>
-
-        <label class="field">
-          <span>Стартовый промпт (можно подправить перед отправкой)</span>
-          <textarea id="chat-prompt" class="input textarea" rows="11" required></textarea>
-        </label>
-
-        <div id="chat-status" class="test-result" hidden aria-live="polite"></div>
-
-        <div class="dialog-actions dialog-actions-between">
-          <button type="button" id="chat-copy-btn" class="btn btn-secondary">Скопировать промпт</button>
-          <div class="dialog-actions-group">
-            <button type="button" id="chat-cancel-btn" class="btn btn-secondary">Отмена</button>
-            <button type="submit" id="chat-submit-btn" class="btn btn-primary">Запустить чат в Antigravity</button>
-          </div>
-        </div>
-      </form>
-    </dialog>
-
     <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
 
     <script src="/app.js"></script>

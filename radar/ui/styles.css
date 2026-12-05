@@ -787,57 +787,11 @@ a:hover {
   font-size: 14px;
 }
 
-.dialog-wide {
-  max-width: 640px;
-}
-
-.dialog-row {
-  display: grid;
-  grid-template-columns: 1.5fr 1fr;
-  gap: 10px;
-}
-
-.textarea {
-  min-height: 220px;
-  line-height: 1.5;
-  resize: vertical;
-}
-
-.item-actions {
-  margin-top: 8px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.btn-ghost {
-  background: transparent;
-  color: var(--ink-muted);
-  border-color: var(--border);
-}
-
-.btn-ghost:hover:not(:disabled) {
-  color: var(--accent);
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
 .dialog-actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 6px;
-}
-
-.dialog-actions-between {
-  justify-content: space-between;
-  flex-wrap: wrap;
-}
-
-.dialog-actions-group {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
 }
 
 .toast {
@@ -856,8 +810,7 @@ a:hover {
 @media (max-width: 900px) {
   .digests-layout,
   .special-grid,
-  .form-grid,
-  .dialog-row {
+  .form-grid {
     grid-template-columns: 1fr;
   }
 
