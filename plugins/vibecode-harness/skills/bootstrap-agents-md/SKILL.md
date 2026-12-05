@@ -16,6 +16,7 @@ Create or trim a repository's `AGENTS.md` so it helps frontier models without co
 2. **Extract Exact Non-Interactive Commands**:
    - Capture only real, runnable commands for `typecheck`, `lint`, `test`, single-test execution (e.g. `pnpm vitest run -t "<name>"`), and `build`.
    - Ensure test commands are non-interactive (`--run` or `CI=true`) so agents never hang in watch mode.
+   - If bootstrapping a **new** TypeScript/Next.js project (or missing a fast `verify` script), read [references/ts-nextjs-tooling.md](./references/ts-nextjs-tooling.md) and offer the user a quick opt-in checklist of recommended `devDependencies` (Biome, Knip, `verify` script, React Grab/Agentation) before finalizing `AGENTS.md`.
 
 3. **Ask 2–3 Questions About Uninferable Knowledge**:
    - Ask only what cannot be derived by reading the repo:
