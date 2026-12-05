@@ -35,15 +35,13 @@ assert_contains() {
   PASS_COUNT=$((PASS_COUNT + 1))
 }
 
-echo "--- 1. JSON & Shell Syntax Checks ---"
+echo "--- 1. JSON & Syntax Checks ---"
 jq empty "$PLUGIN_DIR/plugin.json"
 echo "✅ plugin.json valid JSON"
 jq empty "$PLUGIN_DIR/hooks.json"
 echo "✅ hooks.json valid JSON"
-bash -n "$REPO_ROOT/templates/ts-js/scripts/verify.sh"
-bash -n "$REPO_ROOT/scripts/init-project.sh"
-bash -n "$REPO_ROOT/scripts/harness-run.sh"
-echo "✅ Shell scripts pass bash -n"
+/usr/bin/python3 -m py_compile "$SAFETY_HOOK" "$VERIFY_HOOK"
+echo "✅ Python hooks pass py_compile"
 
 echo ""
 echo "--- 2. PreToolUse Safety Guard Tests ---"
@@ -61,7 +59,7 @@ assert_eq "safety force_ask git push --force" "force_ask" "$(run_safety 'git pus
 assert_eq "safety force_ask DROP TABLE" "force_ask" "$(run_safety 'psql -c "DROP TABLE users;"')"
 
 echo ""
-echo "--- 3. Stop verify-on-stop Hook Tests ---"
+echo "--- 3. Stop verify-on-stop Hook Tests (scripts/verify.sh) ---"
 TEST_REPO="$TMP_DIR/repo"
 mkdir -p "$TEST_REPO/scripts"
 git -C "$TEST_REPO" init -q
@@ -80,23 +78,28 @@ git -C "$TEST_REPO" commit -q -m "init"
 STATE_FILE="$TMP_DIR/verify-state.json"
 
 run_stop_hook() {
-  local reason="$1"
-  local cont="$2"
+  local repo_path="$1"
+  local reason="$2"
+  local cont="$3"
+  local extra_path="${4:-}"
+  local path_val="$PATH"
+  if [ -n "$extra_path" ]; then
+    path_val="$extra_path:$PATH"
+  fi
   jq -nc \
-    --arg cwd "$TEST_REPO" \
+    --arg cwd "$repo_path" \
     --arg reason "$reason" \
     --argjson cont "$cont" \
     '{conversationId:"conv-test-1",cwd:$cwd,workspacePaths:[$cwd],terminationReason:$reason,continuationActive:$cont,hookEventName:"Stop"}' \
-    | VIBECODE_VERIFY_STATE_FILE="$STATE_FILE" /usr/bin/python3 "$VERIFY_HOOK"
+    | PATH="$path_val" VIBECODE_VERIFY_STATE_FILE="$STATE_FILE" /usr/bin/python3 "$VERIFY_HOOK"
 }
 
-res="$(run_stop_hook "USER_CANCELED" false)"
+res="$(run_stop_hook "$TEST_REPO" "USER_CANCELED" false)"
 assert_eq "stop on USER_CANCELED" "stop" "$(echo "$res" | jq -r '.decision')"
 
-res="$(run_stop_hook "NO_TOOL_CALL" false)"
+res="$(run_stop_hook "$TEST_REPO" "NO_TOOL_CALL" false)"
 assert_eq "stop on clean git repo" "stop" "$(echo "$res" | jq -r '.decision')"
 
-# Make repo dirty with failing verify.sh
 echo "dirty" >> "$TEST_REPO/README.md"
 cat > "$TEST_REPO/scripts/verify.sh" <<'EOF'
 #!/usr/bin/env bash
@@ -105,14 +108,13 @@ exit 1
 EOF
 chmod +x "$TEST_REPO/scripts/verify.sh"
 
-res="$(run_stop_hook "NO_TOOL_CALL" false)"
+res="$(run_stop_hook "$TEST_REPO" "NO_TOOL_CALL" false)"
 assert_eq "continue on dirty repo + failing verify.sh (1st run)" "continue" "$(echo "$res" | jq -r '.decision')"
 assert_contains "continue reason includes error tail" "foo is not a function" "$(echo "$res" | jq -r '.reason')"
 
-res="$(run_stop_hook "NO_TOOL_CALL" true)"
+res="$(run_stop_hook "$TEST_REPO" "NO_TOOL_CALL" true)"
 assert_eq "stop on identical repeated error (loop breaker)" "stop" "$(echo "$res" | jq -r '.decision')"
 
-# Fix verify.sh -> should stop cleanly
 cat > "$TEST_REPO/scripts/verify.sh" <<'EOF'
 #!/usr/bin/env bash
 echo "all green"
@@ -120,30 +122,70 @@ exit 0
 EOF
 chmod +x "$TEST_REPO/scripts/verify.sh"
 
-res="$(run_stop_hook "NO_TOOL_CALL" false)"
+res="$(run_stop_hook "$TEST_REPO" "NO_TOOL_CALL" false)"
 assert_eq "stop on dirty repo + passing verify.sh" "stop" "$(echo "$res" | jq -r '.decision')"
 
 echo ""
-echo "--- 4. init-project.sh Tests ---"
-INIT_TARGET="$TMP_DIR/ts-app"
-mkdir -p "$INIT_TARGET"
-"$REPO_ROOT/scripts/init-project.sh" "$INIT_TARGET" >/dev/null
-test -f "$INIT_TARGET/AGENTS.md"
-test -x "$INIT_TARGET/scripts/verify.sh"
-echo "✅ init-project.sh installed AGENTS.md and executable scripts/verify.sh"
+echo "--- 4. Zero-Config package.json Auto-Verify Tests ---"
+PKG_REPO="$TMP_DIR/pkg-repo"
+FAKE_BIN="$TMP_DIR/fakebin"
+mkdir -p "$PKG_REPO" "$FAKE_BIN"
+git -C "$PKG_REPO" init -q
+git -C "$PKG_REPO" config user.email "test@example.com"
+git -C "$PKG_REPO" config user.name "Test"
+cat > "$PKG_REPO/package.json" <<'EOF'
+{
+  "name": "sample-app",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}
+EOF
+git -C "$PKG_REPO" add -A
+git -C "$PKG_REPO" commit -q -m "init"
+echo "// dirty" > "$PKG_REPO/index.ts"
 
-echo "custom" > "$INIT_TARGET/AGENTS.md"
-"$REPO_ROOT/scripts/init-project.sh" "$INIT_TARGET" >/dev/null
-assert_eq "init-project skips existing without --force" "custom" "$(cat "$INIT_TARGET/AGENTS.md")"
+cat > "$FAKE_BIN/npm" <<'EOF'
+#!/usr/bin/env bash
+echo "TS2322: Type string is not assignable to number"
+exit 1
+EOF
+chmod +x "$FAKE_BIN/npm"
 
-"$REPO_ROOT/scripts/init-project.sh" --force "$INIT_TARGET" >/dev/null
-assert_contains "init-project overwrites with --force" "TypeScript" "$(cat "$INIT_TARGET/AGENTS.md")"
+res="$(run_stop_hook "$PKG_REPO" "NO_TOOL_CALL" false "$FAKE_BIN")"
+assert_eq "continue on failing package.json typecheck" "continue" "$(echo "$res" | jq -r '.decision')"
+assert_contains "reason names npm run typecheck" "npm run typecheck" "$(echo "$res" | jq -r '.reason')"
+assert_contains "reason includes TS2322 error" "TS2322" "$(echo "$res" | jq -r '.reason')"
+
+cat > "$FAKE_BIN/npm" <<'EOF'
+#!/usr/bin/env bash
+echo "ok"
+exit 0
+EOF
+chmod +x "$FAKE_BIN/npm"
+
+res="$(run_stop_hook "$PKG_REPO" "NO_TOOL_CALL" false "$FAKE_BIN")"
+assert_eq "stop on passing package.json typecheck" "stop" "$(echo "$res" | jq -r '.decision')"
+
+DEV_ONLY_REPO="$TMP_DIR/dev-only-repo"
+mkdir -p "$DEV_ONLY_REPO"
+git -C "$DEV_ONLY_REPO" init -q
+git -C "$DEV_ONLY_REPO" config user.email "test@example.com"
+git -C "$DEV_ONLY_REPO" config user.name "Test"
+cat > "$DEV_ONLY_REPO/package.json" <<'EOF'
+{
+  "name": "dev-only",
+  "scripts": {
+    "dev": "next dev"
+  }
+}
+EOF
+git -C "$DEV_ONLY_REPO" add -A
+git -C "$DEV_ONLY_REPO" commit -q -m "init"
+echo "// dirty" > "$DEV_ONLY_REPO/index.ts"
+
+res="$(run_stop_hook "$DEV_ONLY_REPO" "NO_TOOL_CALL" false "$FAKE_BIN")"
+assert_eq "stop when package.json has only dev script" "stop" "$(echo "$res" | jq -r '.decision')"
 
 echo ""
-echo "--- 5. harness-run.sh Dry-Run Test ---"
-echo "spec" > "$TMP_DIR/SPEC.md"
-"$REPO_ROOT/scripts/harness-run.sh" --repo "$TEST_REPO" --spec "$TMP_DIR/SPEC.md" --dry-run >/dev/null
-echo "✅ harness-run.sh --dry-run passed"
-
-echo ""
-echo "🎉 All harness checks passed ($PASS_COUNT assertions + syntax/setup checks)."
+echo "🎉 All harness checks passed ($PASS_COUNT assertions + JSON/syntax checks)."

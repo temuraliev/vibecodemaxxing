@@ -1,30 +1,39 @@
 # Global Vibecode Harness Rules
 
-These rules establish the baseline engineering contract across all repositories. If the current workspace has its own `AGENTS.md`, follow its stack-specific rules and verification commands as well.
+These rules target failure modes that still trip frontier models. Keep project-specific details in the repository's own `AGENTS.md`.
 
-## 1. Decisions Before Code
-- For any non-trivial feature, architectural change, or ambiguous requirement, clarify key design decisions, edge cases, and data contracts *before* editing code (use the `spec-interview` skill).
-- Never guess undocumented business rules, destructive behavior, or API schemas when a short question resolves ambiguity.
+## 1. Surface Assumptions — Stop on Ambiguity
+- State non-obvious assumptions explicitly before acting.
+- If a request has multiple interpretations or unclear boundaries, stop and ask rather than guessing silently.
 
-## 2. Verification Discipline (Backpressure)
-- Before claiming any code task is complete, verify changes deterministically:
-  - Run `./scripts/verify.sh` if it exists in the repository.
-  - Otherwise run the project's typecheck, linter, and test suite.
-- Never claim checks pass without running them after your final edit, and never declare victory while checks fail.
+## 2. Research Before Deciding (Evidence-First)
+- For non-trivial architecture, tooling, library, API, or methodology decisions, do not answer from stale memory or generic defaults.
+- First look up current official docs, recent studies/benchmarks, and real-world practices of leading teams/practitioners (via web search or live docs when available), then ground recommendations in current evidence.
 
-## 3. Minimal, Root-Cause Changes
-- Keep edits tightly scoped to the task. Avoid unrelated refactors or dead code.
-- Never silence errors with `@ts-ignore`, `@ts-expect-error`, `any` casts, empty `catch` blocks, disabled lint rules, or relaxed/skipped test assertions just to get a green build.
-- Fix root causes rather than patching symptoms.
+## 3. Simplicity First
+- Build only what was asked — no speculative abstractions, wrapper layers, or "future-proofing."
+- If 200 lines can be written clearly in 50, write 50.
 
-## 4. Trust Boundaries (Always Confirm First)
-- Pause and ask for explicit confirmation before:
-  - Destructive database migrations (`DROP`, `TRUNCATE`, non-nullable columns without defaults, `prisma migrate reset`, forced schema pushes).
-  - Rewriting shared git history (`push --force`, `reset --hard` on shared branches).
-  - Changes to authentication, authorization, billing/payments, or production deployment/secrets.
+## 4. Surgical Diffs
+- Touch only the lines required for the task. Never reformat unrelated code, rewrite adjacent comments, or remove pre-existing code unless explicitly asked.
 
-## 5. Skill Routing
-- `spec-interview`: Before building a new feature or unclear task — produces `SPEC.md`.
-- `plan-tdd`: When implementing from `SPEC.md` or clear requirements — writes `PLAN.md` and follows Red → Green → Refactor.
-- `systematic-debug`: When fixing bugs, failing tests, or build/type errors — enforces root-cause analysis + regression test.
-- `diff-review`: Before committing, opening a PR, or handing back completed feature work — audits `git diff` against `SPEC.md`.
+## 5. Goal-Driven Verification
+- Turn vague tasks into verifiable criteria (failing test or concrete check → green run).
+- Always run commands non-interactively (`CI=true`, `--run`) so test runners never hang in watch mode.
+- Never claim checks pass without running them after the final edit.
+
+## 6. Trust Boundaries
+- Pause and confirm explicitly before:
+  - Destructive DB migrations (`DROP`, `TRUNCATE`, `prisma migrate reset`, forced schema pushes).
+  - Rewriting shared git history (`push --force`, `reset --hard`).
+  - Changes to authentication, authorization, billing/payments, secrets, or production deploys/publishes.
+
+## 7. Compounding Lessons (`# LESSONS`)
+- When the user corrects a recurring project mistake or preference, offer to add a single-line rule under `# LESSONS` in the project's `AGENTS.md` (only if removing it would cause the mistake again).
+
+## 8. Bundled Skills
+- `spec-interview`: New features, non-trivial refactors, or ambiguous tasks before code (`SPEC.md`).
+- `plan-tdd`: Structured `PLAN.md` + Red → Green → Refactor implementation.
+- `systematic-debug`: Root-cause bug investigation + regression test.
+- `diff-review`: Independent `git diff` audit against `SPEC.md` before commit/PR.
+- `bootstrap-agents-md`: Create or trim a lean project `AGENTS.md` (30–60 lines, zero fluff).

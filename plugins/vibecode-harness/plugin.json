@@ -1,11 +1,11 @@
 {
   "name": "vibecode-harness",
   "displayName": "Vibecode Harness",
-  "description": "Personal agentic engineering harness: spec-first interviews, TDD planning, root-cause debugging, diff review, command safety guardrails, and automatic verify-on-stop.",
-  "version": "1.0.0",
+  "description": "Lean frontier-model harness: evidence-first rules, 5 workflow skills (including bootstrap-agents-md), command safety guardrails, and zero-config verify-on-stop.",
+  "version": "1.1.0",
   "suggestedPrompts": [
+    "Настрой компактный AGENTS.md для этого проекта (30–60 строк без воды)",
     "Проведи интервью по новой фиче и составь SPEC.md до написания кода",
-    "Разбей SPEC.md на атомарный план и реализуй задачу по TDD с проверкой verify.sh",
     "Сделай строгое ревью текущего git diff против SPEC.md перед коммитом"
   ]
 }

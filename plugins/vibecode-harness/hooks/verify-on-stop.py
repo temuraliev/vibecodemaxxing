@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
-"""Stop hook that runs ./scripts/verify.sh on dirty git repos with loop protection."""
+"""Stop hook with zero-config verification for scripts/verify.sh or package.json."""
 
+import glob
 import hashlib
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 
 STATE_PATH = os.environ.get("VIBECODE_VERIFY_STATE_FILE", "/tmp/vibecode-verify-state.json")
 MAX_CONTINUATIONS = 2
 TAIL_LINES = 50
+PACKAGE_SCRIPT_KEYS = ("verify", "typecheck", "check")
 
 
 def emit_stop():
@@ -71,6 +75,100 @@ def is_dirty_git_repo(root):
     return bool(proc.stdout.strip())
 
 
+def _version_key(path):
+    parts = re.findall(r"\d+", os.path.basename(os.path.dirname(path)))
+    return tuple(int(p) for p in parts)
+
+
+def build_env():
+    env = os.environ.copy()
+    home = os.path.expanduser("~")
+    candidates = [
+        "/opt/homebrew/bin",
+        "/usr/local/bin",
+        os.path.join(home, ".volta", "bin"),
+        os.path.join(home, ".bun", "bin"),
+        os.path.join(home, ".local", "share", "fnm", "aliases", "default", "bin"),
+        os.path.join(home, ".asdf", "shims"),
+        os.path.join(home, ".local", "share", "mise", "shims"),
+    ]
+    nvm_bins = glob.glob(os.path.join(home, ".nvm", "versions", "node", "*", "bin"))
+    if nvm_bins:
+        nvm_bins.sort(key=_version_key)
+        candidates.append(nvm_bins[-1])
+
+    current_path = env.get("PATH", "")
+    path_parts = [p for p in current_path.split(os.pathsep) if p]
+    extra = [c for c in candidates if os.path.isdir(c) and c not in path_parts]
+    if extra:
+        env["PATH"] = os.pathsep.join(path_parts + extra)
+
+    env["CI"] = "true"
+    return env
+
+
+def detect_package_manager(root, path_env):
+    lock_candidates = []
+    if os.path.isfile(os.path.join(root, "pnpm-lock.yaml")):
+        lock_candidates.append("pnpm")
+    elif os.path.isfile(os.path.join(root, "yarn.lock")):
+        lock_candidates.append("yarn")
+    elif os.path.isfile(os.path.join(root, "bun.lockb")) or os.path.isfile(
+        os.path.join(root, "bun.lock")
+    ):
+        lock_candidates.append("bun")
+
+    if "npm" not in lock_candidates:
+        lock_candidates.append("npm")
+
+    for pm in lock_candidates:
+        if shutil.which(pm, path=path_env):
+            return pm
+    return None
+
+
+def resolve_verify_command(root, env):
+    verify_script = os.path.join(root, "scripts", "verify.sh")
+    if os.path.isfile(verify_script) and os.access(verify_script, os.X_OK):
+        return [verify_script], "scripts/verify.sh"
+
+    pkg_path = os.path.join(root, "package.json")
+    if not os.path.isfile(pkg_path):
+        return None, None
+
+    try:
+        with open(pkg_path, "r", encoding="utf-8") as fh:
+            pkg = json.load(fh)
+    except Exception:
+        return None, None
+
+    scripts = pkg.get("scripts")
+    if not isinstance(scripts, dict):
+        return None, None
+
+    chosen_key = None
+    for key in PACKAGE_SCRIPT_KEYS:
+        val = scripts.get(key)
+        if isinstance(val, str) and val.strip():
+            chosen_key = key
+            break
+
+    if not chosen_key:
+        return None, None
+
+    pm = detect_package_manager(root, env.get("PATH", ""))
+    if not pm:
+        return None, None
+
+    if pm == "yarn":
+        cmd = ["yarn", chosen_key]
+        label = "yarn {}".format(chosen_key)
+    else:
+        cmd = [pm, "run", chosen_key]
+        label = "{} run {}".format(pm, chosen_key)
+    return cmd, label
+
+
 def extract_tail(text):
     lines = [line for line in text.splitlines() if line.strip()]
     return "\n".join(lines[-TAIL_LINES:])
@@ -97,12 +195,13 @@ def main():
         emit_stop()
         return
 
-    verify_script = os.path.join(root, "scripts", "verify.sh")
-    if not (os.path.isfile(verify_script) and os.access(verify_script, os.X_OK)):
+    if not is_dirty_git_repo(root):
         emit_stop()
         return
 
-    if not is_dirty_git_repo(root):
+    env = build_env()
+    cmd, label = resolve_verify_command(root, env)
+    if not cmd:
         emit_stop()
         return
 
@@ -122,8 +221,9 @@ def main():
 
     try:
         proc = subprocess.run(
-            [verify_script],
+            cmd,
             cwd=root,
+            env=env,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
@@ -136,10 +236,10 @@ def main():
         partial = exc.stdout or ""
         if isinstance(partial, bytes):
             partial = partial.decode("utf-8", errors="replace")
-        output = partial + "\nscripts/verify.sh timed out after 25s."
+        output = partial + "\n{} timed out after 25s.".format(label)
     except Exception as exc:
         rc = 1
-        output = "Failed to execute scripts/verify.sh: {}".format(exc)
+        output = "Failed to execute {}: {}".format(label, exc)
 
     if rc == 0:
         if state_key in state:
@@ -148,7 +248,7 @@ def main():
         emit_stop()
         return
 
-    tail = extract_tail(output) or "scripts/verify.sh failed with no output."
+    tail = extract_tail(output) or "{} failed with no output.".format(label)
     err_hash = hashlib.sha256(tail.encode("utf-8")).hexdigest()
 
     if err_hash == entry.get("last_hash"):
@@ -164,8 +264,8 @@ def main():
     save_state(state)
 
     emit_continue(
-        "scripts/verify.sh failed (exit {}). Fix these errors before finishing:\n\n{}".format(
-            rc, tail
+        "{} failed (exit {}). Fix these errors before finishing:\n\n{}".format(
+            label, rc, tail
         )
     )
 
