@@ -1,8 +1,3 @@
----
-name: hype-check
-description: Fact-check social videos (Instagram Reels, TikTok, YouTube Shorts), dropped .mp4 clips, or hype claims about AI/dev tools against primary sources and radar/profile.md. Use when the user shares a reel/TikTok/short link, video file, or asks 'правда или хайп / стоит ли добавить?'. Do NOT use for general coding, debugging, or UI builds.
----
-
 # Hype Check (Video & Tool Fact-Checker)
 
 Verify hype claims from short videos and social posts against primary sources, never taking influencer claims on faith.

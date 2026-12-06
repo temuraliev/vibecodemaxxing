@@ -176,7 +176,7 @@ def build_agent_prompt(msg_id: int, text: str, local_media: Optional[Path]) -> s
     )
     return (
         f"Запрос с телефона из Telegram (message_id={msg_id}).\n"
-        f"1. Прочитай и строго следуй скиллу `~/Documents/Vibecodemaxxing/plugins/vibecode-harness/skills/hype-check/SKILL.md` "
+        f"1. Прочитай и строго следуй инструкции `~/Documents/Vibecodemaxxing/radar/hype-check.md` "
         f"и профилю `~/Documents/Vibecodemaxxing/radar/profile.md`.\n"
         f"2. Входные данные:\n"
         f"- Текст/ссылка: {text or '(без текста)'}\n"
