@@ -176,18 +176,18 @@ def build_agent_prompt(msg_id: int, text: str, local_media: Optional[Path]) -> s
     )
     return (
         f"Запрос с телефона из Telegram (message_id={msg_id}).\n"
-        f"1. Прочитай и строго следуй инструкции `~/Documents/Vibecodemaxxing/radar/hype-check.md` "
-        f"и профилю `~/Documents/Vibecodemaxxing/radar/profile.md`.\n"
+        f"1. Прочитай и строго следуй инструкции `{REPO_ROOT}/radar/hype-check.md` "
+        f"и профилю `{REPO_ROOT}/radar/profile.md`.\n"
         f"2. Входные данные:\n"
         f"- Текст/ссылка: {text or '(без текста)'}\n"
         f"{media_block}\n"
-        f"3. Проверь заявления ролика вживую (GitHub API через `gh api`, официальные доки, web search) и сверь с `~/Documents/Vibecodemaxxing/plugins/vibecode-harness`.\n"
+        f"3. Проверь заявления ролика вживую (GitHub API через `gh api`, официальные доки, web search) и сверь с `{REPO_ROOT}/plugins/vibecode-harness`.\n"
         f"4. Сформируй короткий, честный ответ на русском (до ~2200 символов, чистый текст без лишней Markdown-разметки, с прямыми URL первоисточников):\n"
         f"   - Фактчекинг: ✅ Правда / ⚠️ Полуправда / ❌ Хайп — что реально за этим стоит\n"
         f"   - Вердикт под тебя: 🟢 Внедрить / 🟡 На заметку / 🔴 Пропустить\n"
         f"   - Зачем / Что даст: конкретная польза (или почему пропустить) + 1 следующий шаг, если 🟢.\n"
         f"5. Сохрани готовый текст ответа в `{reply_file}` и отправь его пользователю командой:\n"
-        f"   `python3 ~/Documents/Vibecodemaxxing/scripts/tg-reply.py --reply-to {msg_id} --file {reply_file}`\n"
+        f"   `python3 {REPO_ROOT}/scripts/tg-reply.py --reply-to {msg_id} --file {reply_file}`\n"
         f"6. После успешной отправки удали временные файлы: `rm -f /tmp/tg_hype_{msg_id}*`."
     )
 
