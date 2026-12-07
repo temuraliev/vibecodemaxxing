@@ -22,8 +22,8 @@ LOCK_FILE = STATE_DIR / "auto.lock"
 AGENTAPI_FALLBACK = Path.home() / ".gemini" / "antigravity" / "bin" / "agentapi"
 
 DAILY_PROMPT = (
-    "Read `~/Documents/Vibecodemaxxing/radar/profile.md` first, then run "
-    "`python3 ~/Documents/Vibecodemaxxing/scripts/radar-fetch.py --mode daily`. "
+    f"Read `{REPO_ROOT}/radar/profile.md` first, then run "
+    f"`python3 {REPO_ROOT}/scripts/radar-fetch.py --mode daily`. "
     "Apply strict zero-noise editorial filtering: HARD REJECT enterprise cloud / GCP / Vertex AI / "
     "Gemini Enterprise posts, corporate PR / policy / funding / legal news, minor SaaS changelog tweaks, "
     "pure academic theory without practical dev impact, podcast/newsletter meta-posts, and novelty demos/toys. "
@@ -31,18 +31,20 @@ DAILY_PROMPT = (
     "(merge duplicates across sources, keeping the official/primary URL). ZERO-PADDING RULE: include strictly "
     "0 to 5 items MAX — never pad to hit a quota. If 0 items qualify (or `new_count == 0`), reply in Russian "
     "with 2 lines ('Сегодня без критичных обновлений — проверенные источники без важного сигнала.') and stop "
-    "WITHOUT saving a filler digest file. For each qualifying item: attach ONE verdict badge right next to the "
+    "WITHOUT writing a filler digest file and WITHOUT messaging Telegram. For each qualifying item: attach ONE verdict badge right next to the "
     "link title: `[🟢 Внедрить / попробовать]`, `[🟡 Взять на заметку]`, or `[⚪ Для кругозора]`. Write 1-2 crisp "
     "sentences explaining what changed, and for every 🟢 and 🟡 item add two short lines right below: "
     "`**Как применить:** ...` and `**Что даст:** ...`. Group by `🤖 AI, Агенты & Antigravity`, "
     "`⚛️ TS / Next.js / Frontend`, `🔥 Топ GitHub & Инструменты` (omit empty groups). Save to "
-    "`~/Documents/Vibecodemaxxing/digests/daily-YYYY-MM-DD.md` using today's date and present the same summary in chat."
+    f"`{REPO_ROOT}/digests/daily-YYYY-MM-DD.md` using today's date, then deliver it to Telegram via "
+    f"`python3 {REPO_ROOT}/scripts/tg-reply.py --markdown-clean --file {REPO_ROOT}/digests/daily-YYYY-MM-DD.md`, "
+    "and present the same summary in chat."
 )
 
 WEEKLY_PROMPT = (
-    "Read `~/Documents/Vibecodemaxxing/radar/profile.md` and inspect "
-    "`~/Documents/Vibecodemaxxing/plugins/vibecode-harness` (skills, agents, hooks) to know our exact stack and "
-    "active setup. Then run `python3 ~/Documents/Vibecodemaxxing/scripts/radar-fetch.py --mode weekly`. "
+    f"Read `{REPO_ROOT}/radar/profile.md` and inspect "
+    f"`{REPO_ROOT}/plugins/vibecode-harness` (skills, agents, hooks) to know our exact stack and "
+    f"active setup. Then run `python3 {REPO_ROOT}/scripts/radar-fetch.py --mode weekly`. "
     "Apply strict anti-noise filtering: HARD REJECT enterprise cloud / GCP / Vertex AI / Gemini Enterprise posts, "
     "corporate PR / funding / policy news, minor SaaS changelog tweaks, podcast/newsletter meta-posts, and "
     "novelty toys without practical workflow value. Merge duplicates across sources (keeping primary URLs) and "
@@ -54,7 +56,9 @@ WEEKLY_PROMPT = (
     "`⚛️ Фронтенд и TypeScript / Next.js`, `🛠️ Новые GitHub-репо, скиллы и инструменты`, plus a prioritized "
     "`⚡ Что реально стоит обновить в vibecode-harness` section sorted by effort/payoff (only real justified "
     "upgrades; state 'Обновления не требуются' if none). Save the report to "
-    "`~/Documents/Vibecodemaxxing/digests/weekly-YYYY-MM-DD.md` using today's date and present it clearly in chat."
+    f"`{REPO_ROOT}/digests/weekly-YYYY-MM-DD.md` using today's date, then deliver it to Telegram via "
+    f"`python3 {REPO_ROOT}/scripts/tg-reply.py --markdown-clean --file {REPO_ROOT}/digests/weekly-YYYY-MM-DD.md`, "
+    "and present it clearly in chat."
 )
 
 
