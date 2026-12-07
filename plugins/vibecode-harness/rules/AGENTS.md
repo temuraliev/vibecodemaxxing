@@ -9,6 +9,7 @@ These rules target failure modes that still trip frontier models. Keep project-s
 ## 2. Research Before Deciding (Evidence-First)
 - For non-trivial architecture, tooling, library, API, or methodology decisions, do not answer from stale memory or generic defaults.
 - First look up current official docs, recent studies/benchmarks, and real-world practices of leading teams/practitioners (via web search or live docs when available), then ground recommendations in current evidence.
+- Reading a single vendor's docs is NOT complete research — before recommending a tool, protocol, or workflow, run a web search to compare current industry alternatives, trade-offs, and leading-team practices instead of stopping at one vendor's default.
 
 ## 3. Simplicity First
 - Build only what was asked — no speculative abstractions, wrapper layers, or "future-proofing."
