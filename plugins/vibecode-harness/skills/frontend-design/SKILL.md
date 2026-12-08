@@ -16,10 +16,12 @@ Before building multi-page or greenfield UI, create or check `DESIGN.md` at the 
 - **Component Registry:** Reuse project primitives (`src/components/ui/`, `shadcn/ui`, Radix UI) for dialogs, dropdowns, tabs, and forms rather than hand-rolling accessible widgets.
 
 ## 2. Hard Anti-Slop Bans
-- NO cliché purple/violet-to-blue gradients on heroes or cards.
-- NO floating glassmorphism cards (`backdrop-blur`) with heavy 25px drop shadows.
+- NO cliché purple/violet-to-blue gradients on heroes or cards — and NO second-order "indie AI" cliché (warm oatmeal `#FBF9F5` + Playfair/Fraunces serif + JetBrains Mono + terracotta/sage) unless it genuinely fits the domain.
+- NO floating glassmorphism cards (`backdrop-blur`) with heavy drop shadows, colored top-border "fingernail" strips on cards, or card-inside-card nesting.
 - NO symmetrical 3-column feature grids filled with generic icon boxes and fake metrics.
-- NO decorative badge clutter or placeholder "Lorem Ipsum" copy.
+- NO monospace uppercase eyebrows (`01 // OVERVIEW — ACTIVE`) above section headers.
+- NO fake telemetry (pulsing status dots, static `LIVE` / `ACTIVE` / `VERIFIED` pills) or decorative badge clutter; badges mark real, non-default state changes only.
+- NO context leakage in UI copy (never expose dev stack, prompt instructions, or internal state like "Processed locally in browser") and NO performative startup fluff ("Unleash", "Supercharge", "Elevate", decorative `✨`/`🚀` in headers/buttons, or "Lorem Ipsum").
 
 ## 3. UX & Usability Audit (Web Interface Guidelines)
 Before finalizing any UI change, verify:
