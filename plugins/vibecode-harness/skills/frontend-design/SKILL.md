@@ -1,38 +1,28 @@
 ---
 name: frontend-design
-description: Use when creating, redesigning, or polishing web UI, landing pages, dashboards, design systems, or DESIGN.md files to achieve intentional craft and avoid generic AI slop. Do NOT use for backend logic or pure automated browser testing.
+description: Design new interfaces, sites, Mini Apps and screens, compare concepts, critique a visual direction, or refine an existing UI and design system. Use verify-ui for live checks of the implementation.
 ---
 
-# Frontend Design & UX Craft
+# Дизайн интерфейсов
 
-Avoid generic "AI slop" (predictable purple-blue gradients, default Inter/Space Grotesk, cookie-cutter 3-column icon cards, random shadows). Pair strong aesthetic direction with strict token discipline and real browser verification.
+Учитывай задачу, материалы и уже принятые решения этого продукта. Для обсуждения предложи направления. Начинай реализацию только по поручению. Объясняй выбор на языке владельца.
 
-## 1. Establish `DESIGN.md` First (When Missing)
-Before building multi-page or greenfield UI, create or check `DESIGN.md` at the repo root (keep it concise, ~40–80 lines):
-- **Aesthetic Direction:** Pick ONE clear visual identity tailored to the domain (e.g., editorial minimal, Swiss technical grid, refined studio, warm utilitarian — never generic SaaS).
-- **Color Tokens (CSS Variables):** Neutral background/surface base + at most **one** intentional primary accent color. Zero hardcoded arbitrary hex values inside components.
-- **Typography:** Intentional font pairing (distinct display + readable body), clear type scale, and readable line lengths (`60–75ch`).
-- **Spacing & Radius Rhythm:** Stick strictly to the scale (`4px / 8px / 16px / 24px / 32px+`, consistent border radii). Never invent arbitrary pixel magic numbers (`h-[37px]`).
-- **Component Registry:** Reuse project primitives (`src/components/ui/`, `shadcn/ui`, Radix UI) for dialogs, dropdowns, tabs, and forms rather than hand-rolling accessible widgets.
+## Выбери объём работы
 
-## 2. Hard Anti-Slop Bans
-- NO cliché purple/violet-to-blue gradients on heroes or cards — and NO second-order "indie AI" cliché (warm oatmeal `#FBF9F5` + Playfair/Fraunces serif + JetBrains Mono + terracotta/sage) unless it genuinely fits the domain.
-- NO floating glassmorphism cards (`backdrop-blur`) with heavy drop shadows, colored top-border "fingernail" strips on cards, or card-inside-card nesting.
-- NO symmetrical 3-column feature grids filled with generic icon boxes and fake metrics.
-- NO monospace uppercase eyebrows (`01 // OVERVIEW — ACTIVE`) above section headers.
-- NO fake telemetry (pulsing status dots, static `LIVE` / `ACTIVE` / `VERIFIED` pills) or decorative badge clutter; badges mark real, non-default state changes only.
-- NO context leakage in UI copy (never expose dev stack, prompt instructions, or internal state like "Processed locally in browser") and NO performative startup fluff ("Unleash", "Supercharge", "Elevate", decorative `✨`/`🚀` in headers/buttons, or "Lorem Ipsum").
+- Новый экран или существенный редизайн — следуй [процессу от брифа до приёмки](references/ui-workflow.md). До кода покажи три действительно разные композиции на одном содержимом. Дождись выбора. Следующий рубеж — один согласованный интерактивный экран на телефоне и компьютере. До него не тиражируй решение.
+- При активной [карточке задачи](../../quality.md#как-проходит-новый-экран) зарегистрируй порядок трёх концепций и путь прототипа. Для автономного HTML с проверяемым нажатием сразу укажи и файл действия. Покажи владельцу пример ответа «берём второй». При замене вариантов укажи номер нового набора и пример выбора из него. После проверки обоих размеров на одной версии предложи «утверждаю эталон». Оба решения принимает владелец.
+- Если направление или эталон уже утверждены, продолжай с нужного этапа. Для локальной правки сохрани существующее оформление, компоненты и поведение. Сравни изменённый участок до и после через `verify-ui`.
+- Если попросили только оценку, используй [дизайнерскую критику](references/critique.md) по доступным материалам. Дай замечания и варианты. Не меняй файлы и эталоны.
 
-## 3. UX & Usability Audit (Web Interface Guidelines)
-Before finalizing any UI change, verify:
-- **Interactive States:** Explicit `default`, `hover`, `focus-visible`, `disabled`, `loading` (skeleton/spinner), `empty`, and `error` states.
-- **Accessibility:** Full keyboard navigation, semantic landmarks/headings, WCAG AA contrast, and `>=44px` tap targets on mobile.
-- **Responsive Fit:** Intentional layout across desktop (~1280px) and mobile (~375px) with zero horizontal overflow.
+## Инструменты
 
-## 4. Close the Visual Loop
-Never declare UI work finished from code alone. Run the `verify-ui` skill (live browser / Chrome DevTools) to inspect rendered desktop and mobile views, console errors, and visual hierarchy, then polish before handoff.
+Определи физический каталог скила, разрешив символические ссылки. Двумя уровнями выше лежит корень плагина `H`. Команды выполняй из корня целевого проекта. Проверь его DESIGN.md или аналог, используемые компоненты и утверждённые состояния через `python3 -B /полный/путь/tools/visual.py list`. При активной карточке подставляй [абсолютные пути](../../quality.md#как-проходит-новый-экран) также в примеры каталога вместо переменной `$H`.
 
-For the full 6-step UI/UX creation workflow (references, DESIGN.md, component foundation, vertical slices, and visual polish), read [references/ui-workflow.md](./references/ui-workflow.md).
-For animation physics, micro-interactions, UI stress-testing (overflow/CLS/long copy), and polish passes, read [references/craft-motion-stress.md](./references/craft-motion-stress.md).
+Для поиска нового направления используй локальный [каталог UI UX Pro Max](references/catalog.md). Его выдача предлагает варианты. Решения определяют бриф и эталон проекта. Не переноси предпочтения из других проектов. Внешний поиск, подключения и отправка материалов требуют явного поручения.
 
+## Перед показом
 
+- Сравни композицию и главное действие с задачей. Отбракуй дубли концепций. Для прототипа проведи [критику](references/critique.md), исправь выявленные проблемы и повтори затронутые проверки.
+- На настоящем экране проверь читаемость, контраст WCAG AA, семантику, клавиатуру, видимый фокус, удобные зоны касания и отсутствие случайного горизонтального скролла. Ориентир для мобильных целей — 44 CSS-пикселя. Учитывай применимые состояния наведения, отключения, загрузки, пустого результата и ошибки.
+- Используй реальные тексты и разрешённые фото. Демонстрационные данные обозначь. Исключи вымышленные метрики, внутренние инструкции и заглушки из готового интерфейса.
+- Для проверки запусти `verify-ui`. Если живой рендер недоступен, обозначь пробел. Только после явного одобрения владельца [зафиксируй эталоны и причины выбора](../../quality.md).

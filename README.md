@@ -1,82 +1,190 @@
 # Vibecode Harness
 
-Минималистичный личный харнесс для **Google Antigravity** (10 непересекающихся скиллов + субагент-маршрутизатор `workflow-architect` + 3 нативных хука).
+Общие процессы разработки для T3 Code с Codex и Google Antigravity. Начни с `$workflow-architect`, если нужно выбрать маршрут. Владелец определяет поведение продукта и визуальное направление. Исполнитель и независимый проверяющий отвечают за техническую оценку.
+
+В главном чате T3 можно один раз поручить архитектору [распределять работу по чатам специалистов](plugins/vibecode-harness/specialist-chats.md). Например, «Веди эту задачу через отдельные чаты специалистов. Хочу, чтобы гость выбирал свободное место и видел полную цену до брони». Обсудите результат. Архитектор сам передаст согласованные этапы по мере готовности и даст прямые ссылки. Идеи и просьбы о совете остаются в текущем чате.
+
+## Пять специалистов
+
+Начни в главном чате проекта с `$workflow-architect`. Владелец обсуждает продукт и дизайн напрямую, технические результаты собирает координатор. В поручении достаточно описать операцию, желаемый итог и границы работы. [Практики пяти ролей и источники](docs/agent-practices.md) поясняют выбор скилов и ограничения проверок.
+
+| Профиль | За какой результат отвечает |
+|---|---|
+| [Workflow Architect](plugins/vibecode-harness/agents/workflow_architect.md) · `workflow-architect` | Согласованный результат клиента, способ замера и следующее поручение |
+| [UI/UX Designer](plugins/vibecode-harness/agents/ui_ux_designer.md) · `ui_ux_designer` | Выбор владельца, проверенный экран и его состояния |
+| [Software Engineer](plugins/vibecode-harness/agents/software_engineer.md) · `software_engineer` | Изменение кода с воспроизводимой проверкой либо разбор архитектуры |
+| [QA Engineer](plugins/vibecode-harness/agents/qa_engineer.md) · `qa_engineer` | Проверка сценария и данных, доказательства, блокирующие замечания |
+| [Search Specialist](plugins/vibecode-harness/agents/seo_geo.md) · `seo_geo` | Путь от сайта, карт и ответов ИИ до обращения |
+
+В T3 профиль указывается в [задании](plugins/vibecode-harness/specialist-chats.md). В Codex именованные помощники описаны в [каталоге проекта](.codex/agents/), в Antigravity — в [манифесте](.agents/agents.json) и плагине. Список для T3 можно посмотреть через `python3 -IB plugins/vibecode-harness/tools/specialist_brief.py --list`. Регистрация не открывает чатов. Смена роли сама по себе не подтверждает независимость ревью.
+
+## Внедрение у клиента
+
+Открой основной чат нужного проекта. Пример первого сообщения — «$workflow-architect Сотрудник вручную переносит накладные. Разбери, где теряется время, как это измерить и что выгодно проверить первым. Пока только обсуждаем». Архитектор использует [бизнес-анализ](plugins/vibecode-harness/skills/business-analyst/SKILL.md) и сам заполняет [карточку одного процесса](plugins/vibecode-harness/skills/business-analyst/references/engagement.md) в чате. Для отдельного разбора есть `$business-analyst` в Codex и `/business-analyst` в Antigravity с установленным плагином.
+
+После поручения на внедрение [координатор](plugins/vibecode-harness/specialist-chats.md#план-внедрения) собирает технические результаты. Владелец обсуждает варианты дизайна и продвижения напрямую. Для пилота заранее определите границы, условия приёмки, показатель качества и способ замера. После технической проверки остаются проба сотрудником и оценка эффекта. Для отдельного ремонта достаточно обычного процесса разработки.
+
+## Подключение
+
+В Antigravity используется плагин в `plugins/vibecode-harness/`. В Codex общие правила и скилы подключаются независимо. [Общий AGENTS.md](plugins/vibecode-harness/rules/AGENTS.md) задаёт принципы работы. [Файл в корне](AGENTS.md) содержит инструкции только для Vibecodemaxxing. В других репозиториях добавляй их собственные команды, ограничения и исключения.
+
+Для первой установки на Linux выполняй команды из корня доверенной рабочей копии. Ссылки следуют за её содержимым, в том числе при смене ветки. Проверь существующие файлы до подключения. Глобальный `AGENTS.override.md` имеет приоритет над `AGENTS.md`.
+
+### Общие правила Codex
+
+```bash
+codex_home="${CODEX_HOME:-$HOME/.codex}"
+mkdir -p "$codex_home"
+if [ ! -e "$codex_home/AGENTS.override.md" ] && [ ! -L "$codex_home/AGENTS.override.md" ]; then
+  ln -sT "$PWD/plugins/vibecode-harness/rules/AGENTS.md" "$codex_home/AGENTS.md"
+else
+  printf '%s\n' "Проверь $codex_home/AGENTS.override.md перед подключением"
+fi
+```
+
+Для проверки из корня харнеса в Codex CLI с `debug prompt-input` и `jq` выведи только результат сравнения. Ожидается `true`. Полный контекст может содержать внутренние инструкции. Открывай новую сессию для проверки обновлённых правил.
+
+```bash
+codex debug prompt-input | jq -e --rawfile rules plugins/vibecode-harness/rules/AGENTS.md \
+  'any(.[] | select(.role == "user") | .content[]?.text? | strings; contains($rules | rtrimstr("\n")))'
+```
+
+### Общие скилы Codex
+
+Каталог `.agents/skills/vibecode-harness/` открывает общие скилы и диспетчер. Codex использует встроенный `skill-creator`. Подключай только общий подкаталог. Локальные скилы остаются в своём проекте.
+
+```bash
+mkdir -p ~/.agents/skills
+ln -sT "$PWD/.agents/skills/vibecode-harness" ~/.agents/skills/vibecode-harness
+```
+
+[Регламент разработки](docs/code-workflow.md) и [процесс дизайна](plugins/vibecode-harness/skills/frontend-design/references/ui-workflow.md) описывают приёмку.
+
+В `frontend-design` встроены [локальный поиск UI UX Pro Max](plugins/vibecode-harness/skills/frontend-design/references/catalog.md) и [критика прототипа](plugins/vibecode-harness/skills/frontend-design/references/critique.md). Отдельно устанавливать скилы и подключать сервисы для этого не нужно. Пример поиска по локальным таблицам из корня харнеса — `python3 -IB plugins/vibecode-harness/tools/design.py typography "fashion editorial" --limit 2`. После выбора направления владелец видит работающий экран на телефоне и компьютере до разработки остальных экранов.
+
+### Поисковое продвижение
+
+За весь аудит отвечает [агент seo_geo](plugins/vibecode-harness/agents/seo_geo.md). Он ведёт диалог с владельцем, сам выбирает проверки и возвращает единый приоритетный план. Пример поручения для запуска отдельного специалиста в клиенте с поддержкой агентов —
+
+> Поручи агенту seo_geo аудит по приложенным материалам. Где клиент теряется между поиском и бронью? Проверь сайт, обратные ссылки, карты и ответы ИИ. Дай первое изменение и критерий успеха. Только чтение.
+
+- **Codex.** [Профиль проекта](.codex/agents/seo_geo.toml) работает в доверенном репозитории с поддержкой пользовательских агентов. Для других репозиториев с подключёнными общими скилами можно отдельно подключить этот файл в каталоге персональных агентов Codex. Подключение только скилов не регистрирует профиль.
+- **Antigravity.** Выбери `seo_geo` у подключённого плагина. В репозитории есть также [проектный манифест](.agents/agents.json). Проверь доступность через `agy agents` или список агентов клиента.
+- **T3.** Для прямого диалога в рабочем чате [архитектор](plugins/vibecode-harness/specialist-chats.md) готовит один этап `search` с указанием роли `seo_geo`. Только по поручению владельца он открывает отдельный чат. Там профиль читается исполнителем без запуска вложенных агентов.
+
+Шесть методик можно использовать отдельно — [общий аудит](plugins/vibecode-harness/skills/search-specialist/SKILL.md), [содержание и заголовки](plugins/vibecode-harness/skills/on-page-seo/SKILL.md), [обратные ссылки](plugins/vibecode-harness/skills/backlink-audit/SKILL.md), [карты](plugins/vibecode-harness/skills/local-seo/SKILL.md), [GEO](plugins/vibecode-harness/skills/geo-visibility/SKILL.md) и [аналитика](plugins/vibecode-harness/skills/search-analytics/SKILL.md). Прямой вызов `$search-specialist` в Codex или `/search-specialist` в Antigravity применяет методику в текущем чате. [Формат данных](plugins/vibecode-harness/skills/search-specialist/references/data.md) и [пилот в Ташкенте](docs/search-pilot/README.md) показывают, как воспроизвести сверку без сети.
+
+Для нового проекта зафиксируй действие клиента и исходные факты. До выпуска проверь [целевые страницы и переводы](plugins/vibecode-harness/skills/search-specialist/references/website.md). До первого замера определи [условия сравнения](plugins/vibecode-harness/skills/search-specialist/references/measurement.md). Режим `--check` проверяет выбранную область и возвращает код 1 при расхождении или недостатке данных. [Упражнения для приёмки](docs/search-pilot/readiness.md) содержат команды и ожидаемые результаты.
+
+### Хуки
+
+Хуки Antigravity описаны в `plugins/vibecode-harness/hooks.json`, проектные хуки Codex — в `.codex/hooks.json`. Автозапуск зависит от настроек доверия к проекту и конкретным командам в клиенте. Проверяй фактический список через `hooks/list`. Каталог скилов подключается отдельно. При ручном запуске используй команды ниже.
+
+## Проверки и ревью
+
+[Порядок приёмки](plugins/vibecode-harness/quality.md) связывает изменённые файлы с тестами, проверкой архитектуры, эталонами интерфейсов, уровнем риска и журналом повторных ошибок.
+
+[Аудит десяти правил](docs/principles-audit.md) показывает, что проверяется программно. Для существенного выбора используй [обоснование решения](plugins/vibecode-harness/quality.md#обоснование-решения). Для проверенного коммита есть отдельная [команда перед слиянием](plugins/vibecode-harness/quality.md#перед-слиянием) и [журнал наблюдений после выпуска](plugins/vibecode-harness/quality.md#после-выпуска).
+
+Из корня харнеса укажи путь к целевому проекту. До редактирования сохрани `head` и список существующих правок из первого вызова. Передай эту исходную ревизию проверяющему. `EMPTY` обозначает проект до первого коммита.
+
+```bash
+checker=plugins/vibecode-harness/hooks/verification.py
+python3 "$checker" --cwd /path/to/project --scope
+python3 "$checker" --cwd /path/to/project --plan
+python3 "$checker" --cwd /path/to/project --scope --base START_SHA
+python3 "$checker" --cwd /path/to/project --base START_SHA
+```
+
+`--scope` показывает коммиты, индекс, рабочие изменения и новые файлы. `--plan` показывает команды без исполнения кода проекта. Последний вызов запускает проверки даже после коммита. Используй его в доверенном проекте после сверки плана с локальными инструкциями и CI.
+
+| Статус проверки | Код завершения | Значение |
+|---|---|---|
+| `passed` | 0 | Все выбранные команды прошли |
+| `failed` | 1 | Обнаружена ошибка, подавление проверки или тайм-аут команды |
+| `skipped` | 2 | Проверка пропущена или неполна. Причина в `reason` |
+
+Успешное построение плана или списка файлов возвращает 0. Для проверки всех обязательных сценариев проекта сверяй состав команд с его регламентом. Ревью запускай с исходной ревизией задачи и критериями приёмки. Независимый проверяющий сообщает риски, результаты и недостающие доказательства.
+
+## Структура
 
 ```text
 plugins/vibecode-harness/
-├── plugin.json                        # Манифест плагина (подключён глобально)
-├── rules/AGENTS.md                    # Короткие правила под фронтир-модели + лимит # LESSONS
+├── plugin.json                        # Манифест Antigravity
+├── rules/AGENTS.md                    # Общие правила разработки для всех проектов
 ├── agents/
-│   └── workflow_architect.md          # Read-only субагент оценки сложности и подбора инструментов
+│   ├── ui_ux_designer.md             # Сценарий, композиции, прототип и передача
+│   ├── software_engineer.md          # Архитектура, реализация и регрессионные тесты
+│   ├── qa_engineer.md                # Проверка поведения и восстановления
+│   ├── seo_geo.md                     # Специалист по поисковому продвижению
+│   └── workflow_architect.md          # Разбор задачи и выбор специализаций в режиме чтения
+├── specialist-chats.md                # Распределение этапов из главного чата T3
 ├── hooks.json                         # Нативные хуки Antigravity
 ├── hooks/
 │   ├── safety-guard.py                # PreToolUse защита опасных shell-команд
-│   ├── session-guard.py               # PreInvocation напоминание о session-handoff при длинной сессии
-│   └── verify-on-stop.py              # Zero-config автопроверка + анти-testwashing при завершении хода
+│   ├── session-guard.py               # Подсказка при вводе и напоминание о передаче
+│   ├── workflow.py                    # Цель, порядок действий и распределение работы
+│   ├── verification.py                # Выбор проверок, отчёт и границы ревью
+│   ├── review_policy.py               # Риск и границы модулей
+│   ├── quality.py                     # Локальная статистика и повторные дефекты
+│   ├── turn_state.py                  # Изменения за один ответ
+│   └── verify-on-stop.py              # Адаптеры событий завершения
+├── tools/design.py                    # Локальный поиск идей для интерфейса
+├── vendor/ui-ux-pro-max/              # Зафиксированные данные, поиск и лицензия
+├── tools/visual.py                    # Эталоны и сравнение PNG
+├── tools/search_audit.py              # Сверка точек, ответов ИИ и результатов бизнеса
+├── tools/search_pages.py              # Снимки страниц, заголовки и переходы
+├── tools/search_backlinks.py          # Входящие ссылки и доступность целей
+├── quality.md                         # Порядок приёмки
 └── skills/
     ├── bootstrap-agents-md/           # Сборка/сжатие проектного AGENTS.md (30–60 строк)
+    ├── business-analyst/              # Процесс клиента, границы пилота и замер эффекта
     ├── spec-interview/                # Интервью до кода → SPEC.md
-    ├── frontend-design/               # DESIGN.md, токены, анти-AI-slop, UX-аудит
+    ├── frontend-design/               # Концепции, прототип, дизайн-система и проверка UX
+    ├── search-specialist/             # Аудит сайта и комплексное продвижение
+    ├── on-page-seo/                   # Содержание, заголовки, внутренние ссылки
+    ├── backlink-audit/                 # Ссылки с других сайтов
+    ├── local-seo/                     # Карты и локальная выдача
+    ├── geo-visibility/                # Рекомендации и источники в ответах ИИ
+    ├── search-analytics/              # Сравнение наблюдений и подтверждённых событий
     ├── react-nextjs-best-practices/   # Производительность и архитектура React / Next.js
     ├── plan-tdd/                      # Атомарный PLAN.md + Red → Green → Refactor
     ├── systematic-debug/              # Поиск первопричины бага + регрессионный тест
     ├── verify-ui/                     # Живая проверка UI в браузере (консоль, сеть, desktop/mobile)
-    ├── diff-review/                   # Скептическое ревью git diff против SPEC.md
-    ├── session-handoff/               # Сброс состояния длинной сессии в HANDOFF.md
+    ├── diff-review/                   # Архитектурное ревью всей задачи
+    ├── session-handoff/               # Передача задачи вне репозитория
     └── skill-creator/                 # Создание новых доменных скиллов без skill shadowing
 docs/
 └── code-workflow.md                   # Полный гайд: 6 этапов, оркестрирование, команды и Git
 scripts/
-└── test-hooks.sh                      # Автотесты хуков
+├── verify.sh                          # Автотесты обоих форматов событий и локальных проверок
+├── replay-harness.py                  # 11 заданий на событиях Codex и Antigravity
+└── evaluate-harness.py                # Сравнение наблюдений за работой агентов
 ```
 
----
+## Поведение хуков
 
-## Шпаргалки Workflow
+- При вводе запроса харнес запоминает локальный снимок Git и метаданные уже изменённых файлов. Если за ответ ничего не изменилось, `Stop` пропускает проверки даже при старых правках. Фиксированный `VIBECODE_VERIFY_BASE`, повтор после ошибки и ручной запуск сохраняют проверку. При первом запуске без снимка проверяются текущие правки. После сбоя исходная ревизия сохраняется. Если история повтора недоступна, нужна ручная проверка от исходной ревизии.
+- `safety-guard.py` проверяет команды перед выполнением. Для рискованных операций запрашивает подтверждение, для разрушительных шаблонов возвращает отказ. Нейтральный ответ оставляет решение среде выполнения.
+- Для исправления, нового экрана и высокого риска [контроль шагов](plugins/vibecode-harness/quality.md#контроль-шагов-и-продолжение-задачи) связывает поручение, проверку перед записью и продолжение по ID. При передаче сохраняются требования к воспроизведению ошибки, интерфейсу и независимому ревью. Действует в подключённых клиентах на этой машине.
+- `session-guard.py` предлагает [процесс по цели задачи](plugins/vibecode-harness/quality.md#процесс-по-цели-задачи), когда событие содержит понятное поручение. Antigravity передаёт `PreInvocation`, Codex — `UserPromptSubmit`. Напоминание о [передаче контекста](plugins/vibecode-harness/skills/session-handoff/SKILL.md) появляется один раз за сессию после 70 шагов или 300 000 байт транскрипта. Настройки — `VIBECODE_HANDOFF_MIN_STEPS`, `VIBECODE_HANDOFF_MIN_BYTES` и `VIBECODE_SESSION_GUARD=0` для отключения обеих подсказок.
+- `verify-on-stop.py` находит корень Git из вложенной папки. При локальных изменениях проверяет добавленные строки JS/TS, включая новые файлы, на подавления ошибок, `.skip` и `.only`. Для обоснованного исключения предусмотрен `// vibecode-allow: причина`. Весь механизм отключается через `VIBECODE_VERIFY_ON_STOP=0`, проверка подавлений — через `VIBECODE_ALLOW_SUPPRESSIONS=1`. Для уже сохранённых изменений передай исходный SHA через `VIBECODE_VERIFY_BASE` или явно запусти утилиту с `--base`.
+- Исполняемый `scripts/verify.sh` заменяет обычный набор команд. Отдельно сохраняются `check:architecture`, а для интерфейса — `smoke:ui` и сравнение утверждённых эталонов при их наличии. Без общего скрипта для Node выбирается `verify` или `quality:quick`, иначе доступные `typecheck`, `lint`, `check` и `test`. При настройках Ruff или pytest в `pyproject.toml` добавляются соответствующие проверки. Лимит хуков на проверки составляет 25 секунд, явного запуска — 300 секунд с возможностью указать `--timeout`.
+- Статус результата отделён от решения о повторе. В Antigravity повтор той же ошибки останавливает цикл, максимум два продолжения. В Codex первая ошибка запрашивает исправление, при повторе статус остаётся видим в `systemMessage`.
 
-* **Вкладка-Диспетчер (`workflow-architect`):** открой отдельный закреплённый чат и напиши `«Прогони через workflow-architect: <сырая идея или задача>»` — субагент на фронтир-модели оценит сложность, подберёт инструменты (включая `catalog/skills/`) и выдаст **улучшенный промпт**, готовый к копированию в чистый рабочий чат.
-* **Код, оркестрирование (EGM), `/`‑команды и Git:** [docs/code-workflow.md](./docs/code-workflow.md)
-* **UI/UX-дизайн (референсы, `DESIGN.md`, `21st.dev`, полировка):** [ui-workflow.md](./plugins/vibecode-harness/skills/frontend-design/references/ui-workflow.md) + [craft-motion-stress.md](./plugins/vibecode-harness/skills/frontend-design/references/craft-motion-stress.md)
+## Оценка харнеса
 
----
+Начни с [11 эталонных заданий](docs/harness-stage-11.md). Команда `python3 -IB scripts/replay-harness.py .` воспроизводит события обоих клиентов на временных проектах. Режим `scripts/evaluate-harness.py --stage11` сравнивает отдельно собранные наблюдения за работой агента без харнеса, с прежней и с новой версией. Обе команды работают локально и не запускают агентов.
 
-## Workflow разработки (с UI/UX-этапом)
+Запусти `./scripts/verify.sh` для локальных регрессионных тестов. Требуются Bash, Git, Python 3 и jq. Тестовые проекты создаются во временной папке.
 
-```text
-0. Constitution (1 раз)  → bootstrap-agents-md → AGENTS.md (30–60 строк)
-1. Research              → Evidence-First + Context7 → RESEARCH.md
-2. Specify & Clarify     → spec-interview / /grill-me → SPEC.md (+ EGM Goldfish review)
-2.5. Design Contract     → frontend-design → DESIGN.md (токены, типографика, анти-slop)
-3. Plan & Slice          → /plan + plan-tdd → PLAN.md (задачи по 1–3 файла)
-4. Implement + Checks    → plan-tdd + react-nextjs-best-practices + safety-guard + verify-on-stop
-5. Independent Review    → verify-ui + diff-review (свежий взгляд) → Merge
-6. Handoff & Lessons     → session-handoff (HANDOFF.md) + ≤10 строк в # LESSONS
-```
-
----
-
-## Глобальные правила (`rules/AGENTS.md`)
-
-1. **Surface Assumptions** — не додумывать молча; останавливаться и спрашивать при двусмысленности.
-2. **Research Before Deciding (Evidence-First)** — перед нетривиальными решениями проверять актуальную документацию, исследования и практики топ-инженеров, а не отвечать «по памяти».
-3. **Simplicity First** — никаких спекулятивных абстракций и лишних слоёв.
-4. **Surgical Diffs** — трогать только строки, нужные для задачи.
-5. **Goal-Driven Verification** — переводить задачи в проверяемые критерии и всегда запускать команды неинтерактивно (`CI=true`, `--run`).
-6. **Trust Boundaries** — обязательное подтверждение перед деструктивными миграциями, `push --force`, изменениями auth/платежей/секретов и деплоем.
-7. **Compounding Lessons (`# LESSONS`)** — максимум **10 строк**; всё, что можно автоматизировать линтером, тестом, хуком или вынести в `SKILL.md`, переносится туда и удаляется из списка.
-
----
-
-## Хуки
-
-* **`safety-guard.py` (`PreToolUse`)** — блокирует опасные команды (`rm -rf /`, `mkfs`, `dd of=/dev/`, утечку `.env`) и просит подтверждение (`force_ask`) для `git push --force`, `git reset --hard`, `DROP/TRUNCATE TABLE`, `prisma migrate reset`, `publish`.
-* **`session-guard.py` (`PreInvocation`)** — срабатывает **1 раз за сессию**, если `initialNumSteps >= 70` или размер транскрипта `>= 300 KB`, и подсказывает сделать `session-handoff` (`HANDOFF.md`) или `/compact`. Пороги задаются через `VIBECODE_HANDOFF_MIN_STEPS`, `VIBECODE_HANDOFF_MIN_BYTES`, отключение — `VIBECODE_SESSION_GUARD=0`.
-* **`verify-on-stop.py` (`Stop`)** — проверяет добавленные строки diff на `@ts-ignore`, `@ts-expect-error`, `eslint-disable`, `.skip(`, `.only(` (исключение: `// vibecode-allow: <причина>` или `VIBECODE_ALLOW_SUPPRESSIONS=1`), затем запускает `./scripts/verify.sh` или `verify`/`typecheck`/`check` из `package.json` (`VIBECODE_VERIFY_ON_STOP=0` для отключения).
-
----
-
-## Проверка хуков
+Для прежнего набора из шести задач используй одинаковые исходные данные, модель и доступы. Для каждого прогона сохрани отдельный шаблон. Внеси применённые скилы в `skills`, результат приёмки в `passed`, число повторных правок в `corrections`, ссылку на результат или наблюдение в `evidence`. Для визуальных задач учитывай оценку владельца, для технических — проверяющего. Храни результаты локально.
 
 ```bash
-./scripts/test-hooks.sh
+mkdir -p tmp
+python3 scripts/evaluate-harness.py > tmp/before.json
+python3 scripts/evaluate-harness.py > tmp/after.json
+python3 scripts/evaluate-harness.py tmp/before.json tmp/after.json
 ```
+
+Укажи уникальные скилы по порядку первого применения. Для проверки действий приложи [наблюдения](plugins/vibecode-harness/quality.md#наблюдения-за-выполнением) к каждой задаче. Ожидания по шести заданиям находятся в `EXPECTED` оценщика. Сравнение отдельно показывает уместность выбора, порядок подтверждённых действий, результат приёмки и число правок. Старые отчёты без наблюдений читаются с открытым пробелом. Код 1 означает ухудшение, код 2 — ошибку формата. Два одинаковых неуспеха не дают регрессии. Проверь и сами результаты.

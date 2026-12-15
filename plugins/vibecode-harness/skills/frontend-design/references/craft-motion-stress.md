@@ -1,9 +1,8 @@
 # Motion, Micro-Interactions, Stress-Testing & Polish Craft
 
 ## 1. Motion & Micro-Interaction Craft
-- **Compositor-Only Properties:** Animate only `transform`, `opacity`, and `clip-path`. Never animate layout-triggering properties (`width`, `height`, `top`, `left`, `margin`, `padding`).
-- **Timing & Physics:** Keep interactive UI transitions crisp (`150–250ms` ease-out for hovers/toggles/menus); use spring physics for drawers, modals, and gesture-driven surfaces; always respect `prefers-reduced-motion`.
-- **Transform Origin:** Set explicit `transform-origin` on popovers, dropdowns, and tooltips (e.g., Radix/Base UI origin CSS vars) so menus scale smoothly from their trigger instead of floating out of nowhere.
+- Match the purpose and rhythm of the approved interaction. Prefer `transform` and `opacity` where they fit. Check for dropped frames and unintended layout changes when animating.
+- If an overlay grows from its trigger, align the transform origin to the trigger. Keep the final state and feedback clear with `prefers-reduced-motion` enabled.
 
 ## 2. UI Stress-Testing (`break-ui` & `fix-layout-shift`)
 Before declaring a component done, test it against hostile inputs:
@@ -11,9 +10,7 @@ Before declaring a component done, test it against hostile inputs:
 - **Boundary Counts & Async Failure:** Verify 0 items (intentional empty state), 100+ items (scroll/pagination), slow loading (skeleton matching final height), failed fetches (actionable retry), and rapid double-clicks (disable/idempotent submit).
 - **Zero Layout Shift (CLS):** Reserve explicit dimensions for images, skeletons, badges, and async banners. Never shift layout on hover (avoid changing font-weight or border width on hover without reserving space).
 
-## 3. Structured Polish Vocabulary
-Run targeted refinement passes rather than vague "make it prettier" prompts:
-- **Distill:** Strip redundant borders, heavy shadows, and decorative badges; increase breathing room.
-- **Hierarchy:** Sharpen primary headline and single CTA contrast; mute secondary metadata.
-- **Normalize:** Snap all spacing, border radii, and font sizes strictly to `DESIGN.md` tokens.
-- **Learn-Taste:** Whenever the user manually adjusts a visual detail or preference, record the distilled token or rule in `DESIGN.md` so future screens match immediately.
+## 3. Refine against the approved design
+- Compare the screen with the chosen reference at matching sizes and content. Identify a specific usability problem or visible discrepancy before changing density, emphasis or decoration.
+- Check whether people can find and distinguish the actions they need. Preserve deliberate choices such as a dense comparison table or several equally important actions.
+- Reuse existing tokens where they express the approved design. Capture approved, reusable decisions in the project's design system. Keep screen-specific exceptions local.

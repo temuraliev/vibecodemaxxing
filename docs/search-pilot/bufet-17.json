@@ -1,0 +1,79 @@
+{
+  "location": "tashkent-bufet-17",
+  "name": "Буфет 17",
+  "area": "Ташкент, Мирабадский район",
+  "goal": "Подтверждённая бронь столика и отдельно визит гостя",
+  "languages": [
+    "ru",
+    "uz"
+  ],
+  "channels": [
+    "yandex-maps",
+    "google-maps",
+    "directory"
+  ],
+  "fields": [
+    "address",
+    "phone",
+    "hours",
+    "booking"
+  ],
+  "observations": [
+    {
+      "location": "tashkent-bufet-17",
+      "channel": "yandex-maps",
+      "date": "2026-12-14",
+      "source": "https://yandex.uz/maps/org/bufet_17/148161975228/",
+      "facts": {
+        "address": "проспект Амира Темура, 49",
+        "phone": "+998 33 777 00 17",
+        "booking": "видна кнопка бронирования"
+      }
+    },
+    {
+      "location": "tashkent-bufet-17",
+      "channel": "directory",
+      "date": "2026-12-14",
+      "source": "https://ru.restaurantguru.com/Buffet-17-Tashkent",
+      "facts": {
+        "address": "проспект Амира Темура, 49",
+        "phone": "+998 33 777 00 17",
+        "hours": "ежедневно 09:00–23:00"
+      }
+    }
+  ],
+  "prompts": [
+    {
+      "id": "breakfast",
+      "kind": "discovery",
+      "text": {
+        "ru": "Где позавтракать рядом со станцией метро «Ташкент»?",
+        "uz": "Toshkent metro bekati yaqinida qayerda nonushta qilish mumkin?"
+      }
+    },
+    {
+      "id": "coffee",
+      "kind": "discovery",
+      "text": {
+        "ru": "Какая кофейня в Мирабаде открыта после десяти вечера?",
+        "uz": "Mirobodda qaysi qahvaxona kechki soat o‘ndan keyin ham ochiq?"
+      }
+    },
+    {
+      "id": "table",
+      "kind": "discovery",
+      "text": {
+        "ru": "Где возле Дворца железнодорожников можно заранее забронировать столик на двоих?",
+        "uz": "Temiryo‘lchilar saroyi yaqinida ikki kishilik stolni qayerda oldindan band qilish mumkin?"
+      }
+    },
+    {
+      "id": "hours",
+      "kind": "brand",
+      "text": {
+        "ru": "Какой график у кафе «Буфет 17» в Ташкенте и как забронировать столик?",
+        "uz": "Toshkentdagi Bufet 17 kafesi soat nechadan nechagacha ishlaydi va qanday qilib stol band qilish mumkin?"
+      }
+    }
+  ]
+}

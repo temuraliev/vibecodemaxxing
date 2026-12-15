@@ -1,0 +1,81 @@
+{
+  "covers": [
+    "docs/agent-practices.md",
+    "docs/code-workflow.md",
+    "docs/evaluations/egm-invoice.md",
+    "docs/evaluations/egm-pilot.md",
+    "plugins/vibecode-harness/agents/qa_engineer.md",
+    "plugins/vibecode-harness/agents/workflow_architect.md",
+    "plugins/vibecode-harness/hooks/completion.py",
+    "plugins/vibecode-harness/hooks/progress.py",
+    "plugins/vibecode-harness/hooks/workflow.py",
+    "plugins/vibecode-harness/hooks/workflow_guard.py",
+    "plugins/vibecode-harness/quality.md",
+    "plugins/vibecode-harness/skills/diff-review/SKILL.md",
+    "plugins/vibecode-harness/skills/plan-tdd/SKILL.md",
+    "plugins/vibecode-harness/skills/plan-tdd/references/behavior.md",
+    "plugins/vibecode-harness/specialist-chats.md",
+    "scripts/evaluate-harness.py",
+    "tests/test_agency_flow.py",
+    "tests/test_bound_requirements.py",
+    "tests/test_completion.py",
+    "tests/test_concurrent_workflow.py",
+    "tests/test_fix_transfer.py",
+    "tests/test_full_check.py",
+    "tests/test_progress.py",
+    "tests/test_review_status.py",
+    "tests/test_revisited_review.py",
+    "tests/test_spec_pair.py",
+    "tests/test_stage11.py",
+    "tests/test_ui_controls.py",
+    "tests/test_workflow.py",
+    "tests/test_workflow_layers.py"
+  ],
+  "context": "15 декабря 2026 года. Codex CLI 0.177.4 и Antigravity CLI 1.5.31 используют общие обработчики. Прежняя отметка spec-review принимала две метки и снимок Git. Получив сразу договорённости, QA мог мысленно дополнить неполный текст. Цель — обнаружить и неоднозначность, и потерянное решение до первых правок высокого риска.",
+  "sources": {
+    "docs": [
+      {
+        "url": "https://github.com/google/elephant-goldfish-model/blob/95a088f4348798a1e0053d026d27d9b4b81ec613/skills/egm-review/SKILL.md",
+        "finding": "В 0.2.0 отдельный проверяющий пересказывает техническую постановку без дополнительных материалов. Другие этапы могут использовать список источников."
+      },
+      {
+        "url": "https://github.com/google/elephant-goldfish-model/releases/tag/v0.2.0",
+        "finding": "Начиная с 4 декабря доступен облегчённый процесс. Публикация релиза не доказывает изоляцию и работоспособность в конкретном клиенте."
+      }
+    ],
+    "teams": [
+      {
+        "url": "https://github.com/n3wth/egm-dashboard/blob/6d60eceabafdaa96fbd2f8184eefac21375c51af/docs/ask-analyst/consolidated_review_report.md",
+        "finding": "В разборе проекта сопровождающего EGM проверка плана обнаружила пропуски в выборе данных и проверках сборки. Позже отдельное ревью кода обнаружило проблемы, не покрытые разбором проекта решения."
+      }
+    ],
+    "trials": [
+      {
+        "url": "https://arxiv.org/html/2611.32668v1",
+        "finding": "Ноябрьский препринт о версии 0.1.1 использовал 47 публичных документов с внесёнными ошибками. Доступ к искусственному диалогу улучшал обнаружение потерянных решений. Исследование не измеряло нашу схему с кратким списком решений или версию 0.2.0."
+      }
+    ]
+  },
+  "options": {
+    "Единая сверка": {
+      "Понятность": "Читатель видит решения сразу и может заполнить пробелы сам.",
+      "Полнота": "Можно сопоставить все принятые правила.",
+      "Нагрузка": "Одно заключение."
+    },
+    "Два этапа для высокого риска": {
+      "Понятность": "Отдельный пересказ фиксирует, что можно понять до подсказок.",
+      "Полнота": "Тот же QA получает исходные решения после первого ответа.",
+      "Нагрузка": "Один проверяющий и два отчёта. Обычная задача не меняется."
+    },
+    "Обязательный полный EGM": {
+      "Понятность": "Проверка пересказа и несколько дополнительных точек зрения.",
+      "Полнота": "Отсутствующее правило нужно передать отдельно из надёжного источника.",
+      "Нагрузка": "В учебном режиме uninterrupted пять стадий и десять запусков. Требуются разрешение, доступные роли и отчёты."
+    }
+  },
+  "choice": "Два этапа для высокого риска",
+  "why": "Разделяем понятность и соответствие решениям с одним QA. Сохраняем короткий путь обычных исправлений, независимую проверку реализации и выбор интерфейса. Шаги проверяет progress.py по идентификаторам, отпечатку переданного текста и исходному состоянию Git. Автозапуска нет.",
+  "limits": "Отметки координатора не удостоверяют личность, содержание отчёта или изоляцию контекста. Прежнее одобрение сохраняется. Один учебный прогон docs/evaluations/egm-pilot.md в Codex без установки не устанавливает преимущество на рабочих задачах или работоспособность плагина в Antigravity.",
+  "verify": "Проверить оба формата событий, порядок чтения, отказ при изменённом тексте и Git, смену проверяющего, повтор отчёта, перенос между чатами, старые карточки и обычный путь. Выполнить tests/test_spec_pair.py, scripts/verify.sh и независимое ревью результата.",
+  "rollback": "При несовместимости вернуть предыдущее поведение вместе с инструкциями и тестами. Незавершённое первое чтение не превращать в одобрение. Перед продолжением проверить текущий шаг и получить недостающее заключение. Рабочие данные и установку клиентов не менять."
+}

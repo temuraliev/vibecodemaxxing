@@ -1,0 +1,52 @@
+{
+  "covers": [
+    "README.md",
+    ".codex/agents/seo_geo.toml",
+    ".agents/agents.json",
+    "plugins/vibecode-harness/agents/seo_geo.md",
+    "plugins/vibecode-harness/agents/workflow_architect.md",
+    "plugins/vibecode-harness/specialist-chats.md",
+    "plugins/vibecode-harness/tools/specialist_brief.py",
+    "plugins/vibecode-harness/skills/search-specialist/SKILL.md",
+    "plugins/vibecode-harness/skills/search-specialist/references/data.md",
+    "plugins/vibecode-harness/skills/on-page-seo/SKILL.md",
+    "plugins/vibecode-harness/skills/backlink-audit/SKILL.md",
+    "plugins/vibecode-harness/skills/backlink-audit/assets/links.json",
+    ".agents/skills/vibecode-harness/on-page-seo",
+    ".agents/skills/vibecode-harness/backlink-audit",
+    "plugins/vibecode-harness/tools/search_audit.py",
+    "plugins/vibecode-harness/tools/search_pages.py",
+    "plugins/vibecode-harness/tools/search_backlinks.py",
+    "tests/test_search_agent.py",
+    "tests/test_search_links.py",
+    "docs/search-pilot/readiness.md"
+  ],
+  "context": "Vibecode Harness 1.5.0, Codex CLI 0.177.4, Antigravity CLI 1.5.30. Владелец запросил самостоятельного специалиста по SEO и GEO, глубину разбора заголовков и входящих ссылок. Существующий профиль T3 передаёт только скил. Есть один анализатор снимков и счётчики видимости и обращений. Локальная задача без реальных делегирований и публикаций.",
+  "sources": {
+    "docs": [
+      {"url":"https://learn.chatgpt.com/docs/agent-configuration/subagents","finding":"Codex читает проектную роль из TOML в .codex/agents. Наследуем настройки модели и полномочия родителя."},
+      {"url":"https://antigravity.google/docs/subagents/","finding":"Общее описание роли в Markdown плагина с метаданными и зависимостями от скилов. Доступно как основной агент и по явному делегированию."},
+      {"url":"https://www.w3.org/WAI/tutorials/page-structure/headings/","finding":"Отмечаем пропуск уровня при углублении. Возврат к предыдущему разделу допустим."},
+      {"url":"https://support.google.com/webmasters/answer/9049606","finding":"Выгрузка ссылок может быть выборочной. Отсутствие наблюдений не означает отсутствие ссылок."},
+      {"url":"https://www.yandex.ru/support/webmaster/ru/site-indexing/external-links","finding":"Сверяем внешние источники и неработающие цели на сайте."}
+    ],
+    "teams": [
+      {"url":"https://ahrefs.com/blog/link-reclamation/","finding":"Проверяем отдельно исчезновение ссылки, недоступность источника и поломку целевой страницы. Не автоматизируем обращения к издателям."},
+      {"url":"https://vercel.com/blog/how-we-built-aeo-tracking-for-coding-agents","finding":"Отделяем источники ответов ИИ от ссылок на веб-страницах. Для этой задачи сохраняем существующий локальный формат без запуска внешних агентов."}
+    ],
+    "trials": [
+      {"url":"https://arxiv.org/abs/2603.15401","finding":"Польза от инструкций зависит от задачи. Обнаружение роли и тесты инструментов не доказывают качество всех решений агента."},
+      {"url":"https://arxiv.org/abs/2604.07585","finding":"Сохраняем повторные наблюдения GEO. Препринт не измеряет влияние конкретного заголовка или обратной ссылки на трафик."}
+    ]
+  },
+  "options": {
+    "Только скилы":{"назначение":"Ведущий сам организует аудит","сопровождение":"Сохраняет прежние команды, отдельного исполнителя нет"},
+    "Один агент с общими скилами":{"назначение":"Именованная роль отвечает за весь результат, владелец видит один итог","сопровождение":"Два нативных входа, одна подробная инструкция, текущие команды сохраняются"},
+    "Агент на каждую проверку":{"назначение":"Решение требует объединения нескольких независимых ответов","сопровождение":"Больше конфигураций, передач и рисков смешения источников"}
+  },
+  "choice": "Один агент с общими скилами",
+  "why": "Ведущий передаёт одну задачу с критерием результата. Специалист выбирает скилы по доказательствам. Сценарий T3 использует эту же роль без рекурсивных запусков. Анализаторы читают только предоставленные входы.",
+  "limits": "Режим чтения в инструкции не меняет права платформы. Снимок не отражает все динамические элементы. Смысл текста и полноту источников оценивает человек. Самопроверка выявила опасность посчитать исходящую ссылку обратной, а отсутствие выгрузки принять за нулевую видимость.",
+  "verify": "Проверить нативные точки входа, передачу готового этапа в обоих форматах, отказ на правки и постороннюю роль. Проверить иерархию заголовков, направление и повторы ссылок, потерянную и не подтверждённую ссылку, сломанную цель. Выполнить ./scripts/verify.sh.",
+  "rollback": "При ошибке назначения исключить вход агента из маршрута и пользоваться прежними скилами напрямую. При сомнительных результатах сравнить первичные снимки. Внешних изменений нет."
+}

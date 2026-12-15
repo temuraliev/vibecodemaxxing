@@ -1,7 +1,7 @@
 {
   "name": "vibecode-harness",
   "displayName": "Vibecode Harness",
-  "description": "Lean frontier-model harness: evidence-first rules, 10 workflow skills, workflow-architect routing subagent, and 3 lifecycle hooks.",
+  "description": "Shared development rules, task-specific skills, read-only workflow selection and lifecycle hooks.",
   "version": "1.5.0",
   "suggestedPrompts": [
     "Настрой компактный AGENTS.md для этого проекта (30–60 строк без воды)",

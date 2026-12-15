@@ -16,7 +16,7 @@ Verify hype claims from short videos and social posts against primary sources, n
   - Are there hidden catchpoints (paid subscription, enterprise-only, wrapper around a basic prompt, outdated 2024 trick)?
 
 ## 3. Compare With Our Setup
-- Read `~/Documents/Vibecodemaxxing/radar/profile.md` and inspect `~/Documents/Vibecodemaxxing/plugins/vibecode-harness`.
+- Read [the builder profile](profile.md) and inspect [the local harness](../plugins/vibecode-harness/) relative to this file.
 - Check whether we already cover this capability natively (or better) to avoid duplicate tools and context bloat.
 
 ## 4. Crisp Russian Verdict

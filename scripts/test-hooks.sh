@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Exercise defaults in disposable repositories even when called by a Stop hook.
+unset VIBECODE_VERIFY_BASE VIBECODE_VERIFY_ON_STOP VIBECODE_ALLOW_SUPPRESSIONS
+unset VIBECODE_HANDOFF_MIN_BYTES VIBECODE_HANDOFF_MIN_STEPS
+unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+export VIBECODE_QUALITY_LOG=0
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 PLUGIN_DIR="$REPO_ROOT/plugins/vibecode-harness"
@@ -9,6 +16,7 @@ VERIFY_HOOK="$PLUGIN_DIR/hooks/verify-on-stop.py"
 SESSION_HOOK="$PLUGIN_DIR/hooks/session-guard.py"
 
 TMP_DIR="$(mktemp -d)"
+export VIBECODE_TURN_STATE_FILE="$TMP_DIR/turns.json"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 PASS_COUNT=0
@@ -41,7 +49,7 @@ jq empty "$PLUGIN_DIR/plugin.json"
 echo "✅ plugin.json valid JSON"
 jq empty "$PLUGIN_DIR/hooks.json"
 echo "✅ hooks.json valid JSON"
-/usr/bin/python3 -m py_compile "$SAFETY_HOOK" "$VERIFY_HOOK" "$SESSION_HOOK"
+PYTHONPYCACHEPREFIX="$TMP_DIR/pycache" /usr/bin/python3 -m py_compile "$PLUGIN_DIR"/hooks/*.py
 echo "✅ Python hooks pass py_compile"
 
 echo ""

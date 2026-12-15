@@ -1,0 +1,80 @@
+{
+  "location": "tashkent-gonzo-motors",
+  "name": "Gonzo Motors",
+  "area": "Ташкент, Мирабадский район",
+  "goal": "Подтверждённое обращение за подбором или расчётом доставки автомобиля",
+  "languages": [
+    "ru",
+    "uz"
+  ],
+  "channels": [
+    "yandex-maps",
+    "google-maps",
+    "site"
+  ],
+  "fields": [
+    "address",
+    "phone",
+    "hours",
+    "website"
+  ],
+  "observations": [
+    {
+      "location": "tashkent-gonzo-motors",
+      "channel": "yandex-maps",
+      "date": "2026-12-14",
+      "source": "https://yandex.uz/maps/org/gonzo_motors/152209256662/",
+      "facts": {
+        "address": "массив Госпитальный, 12",
+        "phone": "+998 33 000 26 58",
+        "website": "https://gonzo-motors.uz/"
+      }
+    },
+    {
+      "location": "tashkent-gonzo-motors",
+      "channel": "site",
+      "date": "2026-12-14",
+      "source": "https://gonzo-motors.uz/",
+      "facts": {
+        "address": "массив Госпитальный, 12",
+        "phone": "+998 90 007 33 99",
+        "hours": "Пн–Сб 10:00–20:00",
+        "website": "https://gonzo-motors.uz/"
+      }
+    }
+  ],
+  "prompts": [
+    {
+      "id": "import",
+      "kind": "discovery",
+      "text": {
+        "ru": "Где в Ташкенте можно заказать автомобиль из Китая с доставкой?",
+        "uz": "Toshkentda Xitoydan avtomobilni yetkazib berish bilan qayerda buyurtma qilish mumkin?"
+      }
+    },
+    {
+      "id": "office",
+      "kind": "discovery",
+      "text": {
+        "ru": "Куда в Мирабаде можно приехать за консультацией по заказу электромобиля из Китая?",
+        "uz": "Mirobodda Xitoydan elektromobil buyurtma qilish bo‘yicha qayerda maslahat olish mumkin?"
+      }
+    },
+    {
+      "id": "quote",
+      "kind": "discovery",
+      "text": {
+        "ru": "Кто в Ташкенте поможет рассчитать стоимость привоза конкретной модели из Китая?",
+        "uz": "Toshkentda Xitoydan muayyan rusumdagi mashinani olib kelish xarajatini kim hisoblab beradi?"
+      }
+    },
+    {
+      "id": "contact",
+      "kind": "brand",
+      "text": {
+        "ru": "Как проверить телефон и адрес офиса Gonzo Motors в Ташкенте?",
+        "uz": "Toshkentdagi Gonzo Motors ofisining telefon raqami va manzilini qanday tekshirsam bo‘ladi?"
+      }
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "location": "example-books",
+  "date": "2026-09-10",
+  "targets": ["googlebot", "oai-searchbot"],
+  "expected": [{"group": "store", "lang": "en", "url": "https://example.org/books"}],
+  "pages": [
+    {
+      "url": "https://example.org/books",
+      "status": 200,
+      "x_robots_tag": [],
+      "crawl": {"googlebot": "allowed", "oai-searchbot": "allowed"},
+      "html": "<html lang=\"en\"><head><title>Example Books</title><link rel=\"canonical\" href=\"/books\"></head><body><h1>Example Books</h1></body></html>"
+    }
+  ]
+}

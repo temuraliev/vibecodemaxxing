@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {"path": "plugins/vibecode-harness/agents/workflow_architect.md"},
+    {"path": "plugins/vibecode-harness/agents/ui_ux_designer.md"},
+    {"path": "plugins/vibecode-harness/agents/software_engineer.md"},
+    {"path": "plugins/vibecode-harness/agents/qa_engineer.md"},
+    {"path": "plugins/vibecode-harness/agents/seo_geo.md"}
+  ]
+}

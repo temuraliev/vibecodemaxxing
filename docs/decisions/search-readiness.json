@@ -1,0 +1,48 @@
+{
+  "covers": [
+    "README.md",
+    "plugins/vibecode-harness/skills/search-specialist/SKILL.md",
+    "plugins/vibecode-harness/skills/search-specialist/references/data.md",
+    "plugins/vibecode-harness/skills/search-specialist/references/website.md",
+    "plugins/vibecode-harness/skills/search-specialist/references/measurement.md",
+    "plugins/vibecode-harness/skills/search-specialist/assets/study.json",
+    "plugins/vibecode-harness/skills/search-specialist/assets/site.json",
+    "plugins/vibecode-harness/skills/geo-visibility/SKILL.md",
+    "plugins/vibecode-harness/skills/local-seo/SKILL.md",
+    "plugins/vibecode-harness/skills/search-analytics/SKILL.md",
+    "plugins/vibecode-harness/tools/search_audit.py",
+    "plugins/vibecode-harness/tools/search_pages.py",
+    "tests/test_search_measurement.py",
+    "tests/test_search_pages.py",
+    "docs/search-pilot/readiness.md"
+  ],
+  "context": "Vibecode Harness 1.5.0, Python 3.12.3, 14 декабря 2026. Сохранены единые скилы Codex и Antigravity и командная строка первой версии. Владелец запросил проверяемый процесс SEO и GEO для любых компаний. Нужны проверки перед выпуском и воспроизводимый замер через предоставленные данные без внешнего исполнителя.",
+  "sources": {
+    "docs": [
+      {"url":"https://developers.google.com/search/docs/crawling-indexing/block-indexing","finding":"Проверяем запрет в HTTP и HTML отдельно от доступности для обхода."},
+      {"url":"https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls","finding":"Canonical — сигнал. Конфликт с ожидаемой страницей нарушает условие проекта, фактическую каноническую страницу по нему не определяем."},
+      {"url":"https://developers.google.com/search/docs/specialty/international/localized-versions","finding":"У заявленной группы переводов проверяем полные взаимные ссылки и ссылки на себя."},
+      {"url":"https://developers.openai.com/api/docs/bots","finding":"Разделяем OAI-SearchBot и настройку обучения. Решение о доступе остаётся у владельца."},
+      {"url":"https://developers.openai.com/blog/eval-skills","finding":"Проверяем наблюдаемое поведение на фиксированных примерах и ошибочные срабатывания. Отделяем проверку инструментов от оценки исполнителя."}
+    ],
+    "teams": [
+      {"url":"https://vercel.com/blog/how-we-built-aeo-tracking-for-coding-agents","finding":"Храним единое представление замеров с указанием среды и источников. Оркестрация внешних моделей избыточна для чтения готовых наблюдений."},
+      {"url":"https://www.searchpilot.com/what-we-do","finding":"Заранее задаём проверяемый исход и оцениваем пригодность сравнения. Малым локальным компаниям не переносим оценку причинного эффекта с экспериментов на группах страниц."},
+      {"url":"https://ahrefs.com/blog/how-i-do-content-engineering-with-claude-code/","finding":"Человек сверяет фактические утверждения перед публикацией. Не автоматизируем выпуск текстов."}
+    ],
+    "trials": [
+      {"url":"https://arxiv.org/abs/2604.07585","finding":"Повторные запросы дают разные ответы. Фиксируем формулировку, дату и число попыток. Порог для технической сверки не доказывает статистическую значимость."},
+      {"url":"https://arxiv.org/abs/2603.15401","finding":"Влияние скилов зависит от задачи и модели. Прогон скриптов не устанавливает превосходство скила у конкретного клиента."}
+    ]
+  },
+  "options": {
+    "Инструкции и счётчики первой версии": {"проверяемость":"Повторный подсчёт возможен, состав выборки и HTML проверяются вручную","доступ":"Работает на локальных данных"},
+    "Локальные снимки и фиксированный план": {"проверяемость":"Одинаковые проверки страниц, парных наблюдений, незаполненных ячеек и противоречий","доступ":"Стандартная библиотека и разрешённые локальные данные"},
+    "Подключённый сервис измерений": {"проверяемость":"Можно наблюдать время и регион, нужно независимо проверять источники и режимы","доступ":"Нужны внешние действия и разрешения за рамками поручения"}
+  },
+  "choice": "Локальные снимки и фиксированный план",
+  "why": "Сайт и ответы оцениваются независимо. Для каждого языка и вопроса сохраняется отдельная строка. При смене условий старые наблюдения не должны подходить к новому плану. Один и тот же анализ доступен обоим клиентам.",
+  "limits": "Самопроверка постановки выявила два контрпримера. Страница отдаёт 200 и запрещает индексирование в заголовке. Число рекомендаций выросло за счёт неверного адреса. Оба случая требуют отрицательных тестов. Принадлежность домена, точность ответа, выполнение тестов на реальных клиентах и причинность остаются за пределами автоматического вывода.",
+  "verify": "Проверить CLI через сохранённые снимки и парный план, один разрешённый и один запрещённый случай, повтор, частичный ответ, контроль с изменённой ошибкой. Воспроизвести на трёх раздельных профилях и синтетическом примере, запустить ./scripts/verify.sh.",
+  "rollback": "При ложном допуске прекратить использовать соответствующий результат, сохранить входы и перепроверить их вручную. Базовые режимы без снимков и плана остаются доступны. На внешних ресурсах откатывать нечего."
+}

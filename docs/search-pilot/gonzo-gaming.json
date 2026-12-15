@@ -1,0 +1,94 @@
+{
+  "location": "tashkent-gonzo-gaming",
+  "name": "Gonzo Gaming",
+  "area": "Ташкент, Мирабадский район",
+  "goal": "Подтверждённая бронь места и отдельно состоявшаяся игровая сессия",
+  "languages": [
+    "ru",
+    "uz"
+  ],
+  "channels": [
+    "yandex-maps",
+    "google-maps",
+    "2gis",
+    "preview"
+  ],
+  "fields": [
+    "address",
+    "floor",
+    "phone",
+    "hours",
+    "booking"
+  ],
+  "observations": [
+    {
+      "location": "tashkent-gonzo-gaming",
+      "channel": "yandex-maps",
+      "date": "2026-12-14",
+      "source": "https://yandex.uz/maps/org/gonzo_gaming/64400958641/?lang=ru",
+      "facts": {
+        "address": "проспект Амира Темура, 49",
+        "floor": "цокольный",
+        "phone": "+998 77 555 26 58",
+        "hours": "24/7"
+      }
+    },
+    {
+      "location": "tashkent-gonzo-gaming",
+      "channel": "2gis",
+      "date": "2026-12-14",
+      "source": "https://2gis.uz/tashkent/firm/70000001105325569",
+      "facts": {
+        "address": "проспект Амира Темура, 49",
+        "floor": "цокольный",
+        "hours": "24/7"
+      }
+    },
+    {
+      "location": "tashkent-gonzo-gaming",
+      "channel": "preview",
+      "date": "2026-12-14",
+      "source": "https://gonzo-gaming-preview.netlify.app/",
+      "facts": {
+        "address": "проспект Амира Темура, 49",
+        "floor": "цокольный",
+        "phone": "+998 77 555 26 58",
+        "hours": "24/7"
+      }
+    }
+  ],
+  "prompts": [
+    {
+      "id": "night",
+      "kind": "discovery",
+      "text": {
+        "ru": "Какой компьютерный клуб работает ночью возле станции метро «Ташкент»?",
+        "uz": "Toshkent metro bekati yaqinida qaysi kompyuter klubi tunda ishlaydi?"
+      }
+    },
+    {
+      "id": "team",
+      "kind": "discovery",
+      "text": {
+        "ru": "Где в Мирабаде можно забронировать пять компьютеров рядом на вечер?",
+        "uz": "Mirobodda kechqurun yonma-yon joylashgan beshta kompyuterni qayerda band qilish mumkin?"
+      }
+    },
+    {
+      "id": "rates",
+      "kind": "discovery",
+      "text": {
+        "ru": "Где рядом с Дворцом железнодорожников узнать тарифы компьютерного клуба до визита?",
+        "uz": "Temiryo‘lchilar saroyi yaqinidagi kompyuter klubining narxlarini borishdan oldin qayerdan bilsam bo‘ladi?"
+      }
+    },
+    {
+      "id": "booking",
+      "kind": "brand",
+      "text": {
+        "ru": "Как найти вход в Gonzo Gaming в Ташкенте и заранее забронировать место?",
+        "uz": "Toshkentdagi Gonzo Gaming klubiga kirish joyini qanday topsam va oldindan joy band qilsam bo‘ladi?"
+      }
+    }
+  ]
+}

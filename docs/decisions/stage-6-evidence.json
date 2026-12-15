@@ -1,0 +1,75 @@
+{
+  "covers": [
+    "plugins/vibecode-harness/hooks/collected.py",
+    "plugins/vibecode-harness/hooks/quality.py",
+    "plugins/vibecode-harness/hooks/review_evidence.py",
+    "plugins/vibecode-harness/hooks/review_scope.py",
+    "plugins/vibecode-harness/hooks/verification.py",
+    "plugins/vibecode-harness/tools/collect.py",
+    "plugins/vibecode-harness/tools/collect-browser.cjs",
+    "plugins/vibecode-harness/quality.md",
+    "plugins/vibecode-harness/skills/diff-review/SKILL.md",
+    "plugins/vibecode-harness/skills/diff-review/references/evidence.md",
+    "plugins/vibecode-harness/skills/verify-ui/SKILL.md",
+    "plugins/vibecode-harness/skills/plan-tdd/references/behavior.md",
+    "tests/test_harness.py",
+    "tests/test_review_evidence.py",
+    "tests/test_review_scope.py",
+    "tests/test_collected.py",
+    "tests/collected_integration.py",
+    "docs/code-workflow.md",
+    "docs/principles-audit.md",
+    "plugins/vibecode-harness/tools/mutation.py",
+    "tests/test_design.py",
+    "tests/test_quality_history.py",
+    "tests/test_regression.py",
+    "tests/test_visual.py"
+  ],
+  "context": "12 декабря 2026 года. На devbox Python 3.12.3, Node 22.23.5, Chrome 158, Playwright Core 1.64.1. При ослабленном тесте сумма 110 вместо 90 проходила с двумя вымышленными метками. При отключённой кнопке проходили две картинки высотой 1 пиксель. Предел обычного Stop составляет 25 секунд. Доступны локальные инструменты mutation.py и visual.py.",
+  "sources": {
+    "docs": [
+      {
+        "url": "https://vercel.com/i/verify-software-factory-code",
+        "finding": "14 сентября. Связать наблюдение с версией и ожидаемым результатом. Оставлять непроверенные условия открытыми."
+      }
+    ],
+    "teams": [
+      {
+        "url": "https://runway.com/news/engineering/building-a-software-factory",
+        "finding": "20 ноября. Проверять реальное действие в браузере, повторять после исправления. Облачные запуски и автоматическое слияние вне задачи."
+      },
+      {
+        "url": "https://engineering.fb.com/2026/10/29/security/catching-bugs-before-they-land-jittestings-human-on-the-loop-approach-at-full-scale/",
+        "finding": "29 октября. Различать поведение запускаемым тестом. Для локального процесса берём одну явную подмену с двумя исправными контролями. Массовую генерацию не переносим."
+      }
+    ],
+    "trials": [
+      {
+        "url": "https://arxiv.org/abs/2611.02566",
+        "finding": "3 ноября. CR-Bench-v2 отличает обнаружение известного дефекта от полезности заключения. Испытание оценивает агентов ревью. Эффект этого сборщика в наших проектах пока не измерен."
+      }
+    ]
+  },
+  "options": {
+    "labels": {
+      "evidence": "Два имени запусков и загруженные PNG.",
+      "cost": "Минимум времени. Нужна ручная сверка всего отчёта.",
+      "control": "Исполнитель вводит результат."
+    },
+    "local": {
+      "evidence": "Три контрольных запуска для определённого теста. Действие и изменение на двух экранах, сохранённые снимки.",
+      "cost": "Изолированные копии и браузер только на явном шаге сбора.",
+      "control": "Проверяющий выбирает значимый сценарий и сверяет материалы. Владелец решает вопрос приёмки."
+    },
+    "remote": {
+      "evidence": "Независимые доверенные запуски с серверными подтверждениями.",
+      "cost": "Требуются отдельная инфраструктура и настройка репозиториев.",
+      "control": "Изменит область доступа и потребует согласования внешних подключений."
+    }
+  },
+  "choice": "local",
+  "why": "Исполнитель передаёт входы для проверки. Харнес сам собирает результаты для конкретной задачи, версии и заключения. Один механизм сверяет их при импорте, приёмке и перед слиянием.",
+  "limits": "Работа с доверенными автономными тестами и синтетическими данными. Локальный исполнитель подтверждает смысл подмены, принадлежность тестового сервера версии и решение владельца. Защита от записи посторонним процессом в доверенное хранилище не обеспечивается. Неподдерживаемые проверки оставляют пробел.",
+  "verify": "Воспроизвести оба ложных допуска. Проверить соседний тест, пропуск, неизменившийся экран, второе устройство, устаревшие материалы, повторную и частичную попытку, исправные контроли и старую историю.",
+  "rollback": "При сбое сохранить журнал с материалами, приостановить автоматическую приёмку и перепроверить результат вручную. Не считать старые метки подтверждением."
+}

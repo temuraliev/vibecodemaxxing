@@ -10,11 +10,11 @@ Create or trim a repository's `AGENTS.md` so it helps frontier models without co
 ## Workflow
 
 1. **Read-Only Repository Scan**:
-   - Inspect `package.json` (or language manifest), lockfiles, `tsconfig.json`, test/lint configs, top-level directories, and any existing `AGENTS.md` / `CLAUDE.md`.
+   - Inspect applicable instructions, branch policy, language manifests, lockfiles, test/lint configs, CI, startup steps and project-native playbooks. Preserve project exceptions to the shared defaults, including working directly on a specified branch.
    - Do NOT dump folder trees or restate facts already obvious from `package.json`.
 
 2. **Extract Exact Non-Interactive Commands**:
-   - Capture only real, runnable commands for `typecheck`, `lint`, `test`, single-test execution (e.g. `pnpm vitest run -t "<name>"`), and `build`.
+   - Capture real local commands for fast checks, focused tests and full acceptance. Distinguish deployment and checks requiring external systems. Compare against `python3 <harness>/hooks/verification.py --plan --cwd <project>`. Use the project's own instructions for extra or different checks.
    - Ensure test commands are non-interactive (`--run` or `CI=true`) so agents never hang in watch mode.
    - If bootstrapping a **new** TypeScript/Next.js project (or missing a fast `verify` script), read [references/ts-nextjs-tooling.md](./references/ts-nextjs-tooling.md) and offer the user a quick opt-in checklist of recommended `devDependencies` (Biome, Knip, `verify` script, React Grab/Agentation) before finalizing `AGENTS.md`.
 

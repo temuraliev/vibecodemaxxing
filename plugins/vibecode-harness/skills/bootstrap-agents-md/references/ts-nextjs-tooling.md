@@ -6,7 +6,7 @@ Offer this concise stack when initializing a **new** TypeScript / Next.js / Reac
 - **`@biomejs/biome` (Biome 2.0):** Single Rust linter + formatter (or `oxlint` on legacy ESLint repos).
 - **`knip`:** Catches unused files, exports, types, and dangling `package.json` dependencies left after refactors.
 - **Typecheck:** `tsc --noEmit` (or `tsgo` / `@typescript/native-preview` when compatible with project config).
-- **Single Verify Script:** Add `"verify": "tsc --noEmit && biome check . && knip"` to `package.json` — automatically picked up by `verify-on-stop.py`!
+- **Single Verify Script:** Reuse the project's aggregate check. For a project with these tools and an existing non-interactive test suite, an example is `"verify": "tsc --noEmit && biome check . && knip && npm test"`. Keep longer release builds separate.
 
 ## 2. Testing & Architecture Guardrails (As App Grows)
 - **`vitest`** (plus `@vitest/browser-playwright` for real-browser React component tests instead of JSDOM).

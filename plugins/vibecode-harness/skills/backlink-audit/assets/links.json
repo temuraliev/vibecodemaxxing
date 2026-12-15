@@ -1,0 +1,14 @@
+{
+  "location": "example-books",
+  "date": "2026-09-10",
+  "hosts": ["example.org"],
+  "targets": {"https://example.org/old-books": 404},
+  "sources": [
+    {
+      "url": "https://guide.test/books-in-town",
+      "status": 200,
+      "reported": ["https://example.org/old-books"],
+      "html": "<a href='https://example.org/old-books'>Book a visit</a>"
+    }
+  ]
+}

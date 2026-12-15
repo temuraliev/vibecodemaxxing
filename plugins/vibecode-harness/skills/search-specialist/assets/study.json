@@ -1,0 +1,9 @@
+{
+  "location": "example-books",
+  "surface": "geo",
+  "engine": "example",
+  "mode": "web-search-mobile",
+  "point": "town-center",
+  "dates": ["2026-09-10", "2026-10-08"],
+  "repeats": 3
+}

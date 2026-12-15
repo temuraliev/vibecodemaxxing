@@ -1,41 +1,61 @@
-# 6-Step UI/UX Workflow (`Next.js + Tailwind + shadcn/ui`)
+# Новый интерфейс от замысла до приёмки
 
-## Step 1: Copy & Structure Before Visuals (Wireframe Contract)
-- Define inside `SPEC.md` before touching UI code:
-  1. Target buyer / role on the screen.
-  2. One primary Call-to-Action (CTA).
-  3. Quantified proof (real numbers, product preview, or case studies).
-- Draft real section order, 5-second hero headline, and copy (no Lorem Ipsum).
-- **Gate #1:** Confirm structure and copy with the user before styling.
+Применяй к новым интерфейсам и крупной переработке. Учитывай уже данные ответы, готовый макет и явные указания владельца. Для точечного исправления достаточно существующего стиля и проверки изменённого сценария.
 
-## Step 2: Visual References & Rapid Prototyping (`Google Stitch`)
-- Collect **2–3 screenshots** from **Mobbin** (proven UX flows) and strong domain references, noting in 1 line what to borrow from each (spacing/air, typography, pricing layout, hero framing).
-- **Google Stitch (`stitch.withgoogle.com`) decision rule:**
-  - **Use Stitch before coding** for new client landing pages, marketing sites, or greenfield MVPs where visual direction isn't locked: generate **2–3 layout concepts** in minutes and get visual sign-off before touching React/Next.js.
-  - **Skip Stitch** for internal tools, dashboards, features inside an existing app, or when a clear style reference / `VoltAgent/awesome-design-md` template is already chosen.
-  - **Handoff rule:** Never dump raw Stitch HTML/DOM blindly into production — pass the approved screenshot (or pull Design DNA via Stitch MCP if connected) into Step 3 (`DESIGN.md`) and rebuild cleanly with `shadcn/ui` and real interactive states.
+## 1. Продукт
 
-## Step 3: `DESIGN.md` Contract (Once per Project)
-- **Fast bootstrap (`awesome-design-md`):** Optionally browse or fetch 1–2 matching brand design-system breakdowns from `VoltAgent/awesome-design-md` (134 real sites) via `gh api repos/VoltAgent/awesome-design-md/contents/design-md/<brand>/DESIGN.md -H "Accept: application/vnd.github.raw"` instead of drafting tokens from a blank page.
-- Attach the reference screenshots / fetched breakdown and distill a concise project `DESIGN.md` (~40–70 lines) tailored to the brand:
-  - One aesthetic direction (e.g., editorial minimal, Swiss technical, clean studio).
-  - Semantic CSS variable tokens (neutral base + at most **1** primary accent color).
-  - Font pairing + type scale + spacing/radius scale (`4/8/16/24/32px`).
-  - Explicit anti-slop bans.
-- **Gate #2:** Confirm `DESIGN.md`, then start a fresh session for implementation.
+Определи аудиторию, устройство, задачу, желаемое впечатление и главное действие. Сформулируй, что человек должен понять за первые пять секунд. Выбери один ключевой экран и ожидаемый результат действия. Проверь доступные тексты, фотографии, данные и ограничения. Уточни только существенные пробелы. Объясни влияющие на продукт технические решения через их последствия.
 
-## Step 4: Component Foundation (Once per Project)
-- Set up CSS variables from `DESIGN.md`, fonts via `next/font`, and accessible `shadcn/ui` (Radix) primitives in `src/components/ui/`.
-- For standout hero/bento/pricing blocks, adapt polished components (e.g., from `21st.dev`) strictly onto `DESIGN.md` tokens.
+## 2. Визуальное исследование
 
-## Step 5: Vertical Slices (1–2 Sections per Turn)
-- Build incrementally (e.g., Header + Hero → Services + Proof → Pricing + Lead Form → Subpages) to stay out of the context "dumb zone".
-- Apply `react-nextjs-best-practices` (Server Components, `next/image`, LCP) and keep all interactive states (`hover`, `focus-visible`, `loading`, `empty`, `error`) complete.
+Сначала изучи материалы владельца, текущие экраны, компоненты и дизайн-систему проекта. Когда нужно новое направление, [подбери варианты локально](catalog.md) и сопоставь с брифом. При явном поручении изучи конкурентов и подходящие внешние примеры, например сценарии в Mobbin. Если внешнего поиска не было, так и укажи.
 
-## Step 6: Live Browser Loop & Final 10% Polish
-- Run `verify-ui` at desktop (`~1280px`) and mobile (`~375px`): check console, hydration, network, keyboard focus, and tap targets (`>=44px`).
-- Iterate with precise critique passes (Impeccable vocabulary):
-  - **Distill:** Remove extra borders, shadows, and badge clutter; increase breathing room.
-  - **Hierarchy:** Strengthen primary headline & single CTA contrast; quiet secondary text.
-  - **Normalize:** Snap all spacing, radii, and font sizes strictly to `DESIGN.md`.
-- Before merge/release: run Chrome DevTools (`debug-optimize-lcp`, `a11y-debugging`) and `diff-review`.
+Покажи доступные реальные референсы с источниками. Для каждого объясни, что стоит перенять в композиции, шрифте, цвете или подаче фотографий и что помешает задаче. Учти обратную связь владельца.
+
+Если материалов нет и внешний поиск не поручен, предложи авторские направления с опорой на бриф и локальный каталог. Покажи три макета на одинаковых, явно обозначенных демонстрационных данных. Не выдумывай источники или факты о продукте. Если результат зависит от ещё не полученных фото или текстов, покажи, что нужно перепроверить с реальными материалами до утверждения.
+
+## 3. Три визуальные концепции до кода
+
+Подготовь три видимых макета одного экрана на одних данных, ширине и главном действии. Выбери разрешённый инструмент показа. Описание или таблица отличий сами по себе не заменяют макеты. Если показать их невозможно, обозначь ограничение и сохрани этап открытым.
+
+Проверь, останутся ли варианты разными, если мысленно убрать цвет и декор. Поменяй иерархию, порядок просмотра, роль изображения или способ выбора, если различия сводятся к оформлению. Например, для каталога сравни акцент на одном товаре, сетку для сравнения и выбор по доступному размеру. Это пример для конкретной задачи.
+
+**Первое решение владельца.** Покажи макеты рядом. Для каждого назови первое впечатление, преимущество и компромисс. Порекомендуй вариант. Дождись выбора или сочетания деталей до реализации. Если все отклонены, выясни причину и пересмотри направления.
+
+При активной [карточке](../../../quality.md#как-проходит-новый-экран) ответ «ни один не подходит» после первой тройки снова открывает подготовку вариантов. Если владелец попросил сочетание или отказ сформулирован иначе, сверь, к какому набору относится ответ. При однозначном запросе открой новый набор через `reopen-options` до выбора. Включи сочетание в обновлённую тройку, покажи её и назови номер набора. Примеры однозначного ответа — «берём первый из набора 2» и «отклоняю все три из набора 2». Не переноси решения между наборами.
+
+## 4. Интерактивный прототип
+
+Реализуй только выбранный экран и переходы, нужные для проверки действия. Используй компоненты проекта и реалистичные данные. Проверь мобильную и широкую версии, длинные названия, загрузку, переходы и восстановление после ошибки. Пройди [проверку устойчивости и анимации](craft-motion-stress.md) и применимые шаги `verify-ui`. Отметь имитацию данных и эмуляцию устройства.
+
+## 5. Критика и утверждение эталона
+
+Проведи [дизайнерскую критику](critique.md) на фактических снимках и работающем экране. Исправь подтверждённые проблемы, повтори проверки и покажи владельцу итог на обоих размерах. Объясни существенные отклонения от выбранной концепции.
+
+**Второе решение владельца.** Дождись явного утверждения конкретного экрана и его состояний. Выбор концепции сам по себе этого согласия не даёт. При замечаниях доработай прототип. До утверждения не записывай новый эталон и не переноси оформление на остальные экраны.
+
+## 6. Дизайн-система
+
+По [процедуре сохранения эталонов](../../../quality.md) запиши только одобренные PNG и причины выбора. В проектном DESIGN.md или действующем аналоге свяжи каждое состояние с воспроизводимым сценарием. Сохрани решения, применимые ко всему продукту. Локальные исключения назови явно.
+
+| Что фиксируем | Что нужно для повторной проверки |
+|---|---|
+| Экран и решение | Путь к эталону, страница, состояние, что сохранить, чего избегать и почему |
+| Условия снимка | Размер окна в CSS-пикселях, масштаб устройства, тема, язык, шрифты, момент окончания загрузки или анимации |
+| Действие | Безопасные тестовые данные или ссылка на тест, шаги до снимка, ожидаемый результат и восстановление после ошибки |
+| Реализация | Ссылки на реальные компоненты и их состояния, токены цвета, шрифтов и интервалов, правила сетки, адаптации и движения |
+
+## 7. Остальные экраны
+
+Переноси одобренные компоненты и правила небольшими законченными сценариями в рамках поручения. Сверяй новые состояния с эталоном. Если появляется новое решение, меняющее согласованное направление, покажи его отдельно до распространения. Не открывай заново выбор трёх концепций для каждого производного экрана.
+
+## 8. Приёмка
+
+Примени `verify-ui` и `diff-review`. Проверь четыре аспекта, опираясь на конкретные наблюдения.
+
+- Арт-дирекция. Сопоставь эталон с реализацией на одинаковых размерах и данных. Объясни расхождения.
+- UX. Проверь, что главное действие достижимо, включая ввод с клавиатуры, возврат и восстановление.
+- Архитектура. Сверь используемые компоненты, общие токены, границы модулей, управление состоянием и источник бизнес-правил.
+- QA. Подтверди результат действия, пограничные случаи, повтор, сетевой сбой и сохранение данных.
+
+Четыре аспекта проверки сами по себе не дают независимого заключения. Для него при наличии разрешения передай отдельному проверяющему задачу, исходную ревизию, эталон, критерии и факты проверок. Иначе явно обозначь самопроверку и открытый вопрос независимой приёмки. Владелец получает экран, подтверждённые результаты, риски и оставшиеся решения.

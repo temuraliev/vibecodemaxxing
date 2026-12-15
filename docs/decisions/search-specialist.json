@@ -1,0 +1,50 @@
+{
+  "covers": [
+    "README.md",
+    "plugins/vibecode-harness/agents/workflow_architect.md",
+    "plugins/vibecode-harness/tools/search_audit.py",
+    "tests/test_search_specialist.py",
+    "docs/search-pilot/README.md",
+    "docs/search-pilot/gonzo-motors.json",
+    "docs/search-pilot/gonzo-gaming.json",
+    "docs/search-pilot/bufet-17.json",
+    "plugins/vibecode-harness/skills/search-specialist/references/website.md",
+    "plugins/vibecode-harness/skills/search-specialist/references/data.md",
+    "plugins/vibecode-harness/skills/search-specialist/assets/location.json",
+    "plugins/vibecode-harness/skills/search-specialist/SKILL.md",
+    ".agents/skills/vibecode-harness/search-specialist",
+    "plugins/vibecode-harness/skills/local-seo/SKILL.md",
+    ".agents/skills/vibecode-harness/local-seo",
+    "plugins/vibecode-harness/skills/geo-visibility/SKILL.md",
+    ".agents/skills/vibecode-harness/geo-visibility",
+    "plugins/vibecode-harness/skills/search-analytics/SKILL.md",
+    ".agents/skills/vibecode-harness/search-analytics"
+],
+  "context": "Vibecode Harness 1.5.0, Python 3.12.3, база 6ef2644 с локальным этапом 11. Владелец выбрал универсального специалиста и пробу на трёх бизнесах Ташкента. Веб-поиск разрешён только по открытым источникам. В существующем процессе нет учёта источника сведений о филиале, рекомендаций ИИ и фактического результата обращения. В черновике адрес мог объединить клуб и кафе. В пилоте разные карточки по одному адресу, поэтому проверяем идентификатор точки на каждой записи.",
+  "sources": {
+    "docs": [
+      {"url":"https://developers.openai.com/codex/skills/","finding":"Codex загружает инструкции по задаче. Используем общий каталог со ссылками на источники плагина."},
+      {"url":"https://antigravity.google/docs/skills/","finding":"Antigravity поддерживает SKILL.md и локальные ресурсы. Сохраняем единые правила и Python-команды."},
+      {"url":"https://support.google.com/business/answer/9918094","finding":"Нажатие вызова и обращение различаются. Сводка может включать рекламу."},
+      {"url":"https://www.yandex.uz/support/business-priority/ru/manage/general-statistics","finding":"Отчёт допускает выгрузку. Маршрут считается по нажатию."}
+    ],
+    "teams": [
+      {"url":"https://ahrefs.com/blog/how-i-do-content-engineering-with-claude-code/","finding":"Отдельные скилы и промежуточные материалы помогают выявить ошибку на конкретном шаге. Не переносим масштаб редакционного конвейера."},
+      {"url":"https://vercel.com/blog/how-we-built-aeo-tracking-for-coding-agents","finding":"Сохраняем измеряемую среду и преобразуем наблюдения в общие поля. Запуск агентов в изолированных средах для такого аудита избыточен."}
+    ],
+    "trials": [
+      {"url":"https://arxiv.org/abs/2604.07585","finding":"Повторы могут давать разные бренды и ссылки. Разделяем запросы, языки, место и способ наблюдения. Швейцарская выборка не задаёт норму для Ташкента."},
+      {"url":"https://arxiv.org/abs/2603.15401","finding":"Применимость скила требует отдельного сравнения с контролем. Тесты кода не доказывают качество маркетинговой стратегии."}
+    ]
+  },
+  "options": {
+    "Свободный разбор в чате":{"повторяемость":"Ручная реконструкция расчётов","переносимость":"Отдельная постановка в каждом чате"},
+    "Общие скилы и локальная сверка":{"повторяемость":"Зафиксированные входы и проверяемые счётчики","переносимость":"Один источник для двух клиентов"},
+    "Независимые агенты":{"повторяемость":"Потребуются те же сверки и контроль передачи результатов","переносимость":"Разная настройка делегирования и разрешений у клиентов"}
+  },
+  "choice": "Общие скилы и локальная сверка",
+  "why": "Один исполнитель выбирает необходимые направления, работает с одной точкой и разделяет выводы о фактах, видимости и результате. Дополнительных учетных записей, сервисов и фоновых задач не требуется.",
+  "limits": "Сопоставление бренда и разметку ответа проверяет человек. Нет подтверждённых выгрузок, независимой оценки скилов или доказательств роста продаж.",
+  "verify": "Проверить оба пути к одним инструкциям и результатам, конфликт контактов, чужую точку, ошибки повторов, одинарные замеры, пропуски и разные периоды. Выполнить локальный пилот и ./scripts/verify.sh.",
+  "rollback": "При смешении точек или ложном выводе о росте остановить использование отчёта, сохранить исходные наблюдения, отключить входы специалиста и пересчитать после исправления. Ничего не публикуется."
+}

@@ -1,24 +1,37 @@
 ---
 name: verify-ui
-description: Use after implementing or modifying frontend UI, React/Next.js pages, forms, layouts, or styling to verify real rendered behavior in a browser. Do NOT use for pure backend or CLI-only changes.
+description: Verify a rendered site, form, screen or Mini App on mobile and desktop. Include indirect changes to visible labels, data and interaction states. For visual exploration and initial concepts use frontend-design.
 ---
 
-# Verify UI in Real Browser
+# Проверка работающего интерфейса
 
-Syntax checks and unit tests do not catch hydration mismatches, broken layouts, missing network calls, or runtime console errors. Always inspect rendered UI changes live before declaring done.
+## 1. Зафиксируй проверяемый результат
 
-## Workflow
+Определи затронутый маршрут и состояние. Укажи действие, что должен увидеть пользователь и что должно сохраниться. Учитывай также изменения переводов, форматирования, данных API и доступности действий. Если имя файла этого не показывает, добавь `--ui-impact` к [плану и итоговой проверке](../../quality.md).
 
-1. **Ensure Local Server Is Running**:
-   - Start or confirm the local dev server is reachable without blocking the terminal (background daemon if starting it yourself).
-2. **Open Affected Routes**:
-   - **Local Antigravity App**: use the built-in `browser` subagent.
-   - **Remote SSH / headless Linux (`devbox`) or CLI agents (Codex)**: prefer **`agent-browser`** CLI (zero MCP overhead; run `agent-browser skills get core` before first use if unfamiliar): `open <url>`, `snapshot -i` for `@refs`, interact (`click`, `fill`), check `console` and `errors`, and always `agent-browser close` when done (or run `npx playwright test` non-interactively).
-3. **Check Console, Network & Hydration**:
-   - Confirm zero runtime console errors, uncaught exceptions, React/Next.js hydration mismatches, and unexpected 4xx/5xx network responses.
-4. **Exercise the Primary User Flow**:
-   - Test inputs, button clicks, validation/error states, loading indicators, and persistence across page reload when applicable.
-5. **Check Desktop & Mobile Viewports**:
-   - Inspect both desktop (~1280–1440px) and mobile (~375–390px) layouts (`agent-browser set viewport <w> <h>` + `agent-browser screenshot <path>`, then inspect images with `read_file`) for horizontal overflow, clipped text, overlapping elements, or broken contrast.
-6. **Report Concrete Evidence**:
-   - State exact routes visited, console/network status, user flows exercised, and any visual/functional issues fixed.
+Найди эталон в дизайн-системе проекта. Воспроизведи тестовые данные, устройство, размер окна, масштаб, язык, тему, шрифты и состояние анимации. Для локальной правки без эталона сними исходный экран до изменения, когда это возможно. Для первого прототипа сравни с выбранной концепцией. Отметь отсутствие утверждённого эталона.
+
+## 2. Проверь в доступной среде
+
+Перед разрешённой локальной проверкой через сборщик харнеса [проверь браузер](../../quality.md#проверка-браузера) командой `python3 -IB /полный/путь/tools/prototype.py --check-browser`. Она проверяет только среду. Для оценки продукта нужно отдельно пройти его сценарий.
+
+- Следуй порядку запуска проекта и правилам браузера текущей сессии. Используй тестовые данные и разрешённые локальные проверки. В T3 при порученной работе с браузером соблюдай порядок работы с общим браузером. Для разрешённой проверки без графического экрана подойдут существующие тесты Playwright или доступный `agent-browser`. В Antigravity используй его браузер в рамках поручения. Закрой созданные ресурсы согласно правилам среды.
+- Если живой рендер недоступен, перечисли выполненные проверки и пропуски. Оставь визуальную приёмку открытой. Не принимай успешную сборку за осмотр экрана.
+- Проверь консоль, ошибки выполнения и гидратации, неожиданные ответы 4xx/5xx. Отдели ожидаемые сбои тестового сценария.
+
+## 3. Пройди сценарий
+
+Если в [карточке первого экрана](../../quality.md#как-проходит-новый-экран) есть `test`, выполни `test-prototype`. Осмотри оба PNG из `shots`, сверь `tested` с текущим `snapshot` и отметь оба размера через `checked`. После правки экрана или теста повтори весь шаг. Ошибка действия сохраняет шаг `prototype`. Для карточки без файла действия проверь поведение вручную. В обоих случаях отдельно дождись решения владельца об эталоне.
+
+Для приёмки исполнитель запускает [сбор подтверждений](../diff-review/references/evidence.md#сбор-подтверждений) после последней правки. Задай для каждого основного действия путь, кнопку, элемент результата и точный ожидаемый текст. Сверь исходное состояние, наблюдение и реальные снимки. Укажи недоступный маршрут, неподдерживаемое взаимодействие или ошибку запуска в пробелах. Никогда не заполняй результат за браузер и не отмечай одобрение владельца по результату команды.
+
+- Проверь главное действие, видимую обратную связь и состояние данных. Повтори при медленной загрузке и отказе, проверь восстановление. Где применимо, проверь двойное нажатие, возврат, устаревшие данные и перезагрузку. Успешный ответ сервера сам по себе недостаточен.
+- Пример для тестовой корзины — после повтора сохранена одна позиция нужного размера, а при ошибке выбор остаётся доступен. Не отправляй реальный заказ.
+- Проверь фокус, клавиатуру, видимость и доступность управления. Для Telegram Mini Apps отдельно проверь безопасные отступы, ввод с открытой клавиатурой, возврат и основную кнопку. Различай эмуляцию и проверку внутри клиента.
+
+## 4. Сравни и покажи
+
+- Проверь телефон и компьютер на размерах эталона. При отсутствии размеров начни с ширины 375–390 и 1280–1440 CSS-пикселей. Проверь промежуточную ширину, если меняется компоновка. Сопоставь иерархию, текст, обрезку фото, контраст, отступы, переполнение, сдвиги и движение.
+- Для утверждённых PNG выполни [сравнение свежих снимков](../../quality.md) в одинаковых условиях. При отличиях объясни, что изменилось и почему. Не заменяй эталон ради успешной проверки. Перепроверь затронутые состояния после правок.
+- Покажи рядом эталон и результат, если оба доступны. Сообщи маршрут, размер, устройство или эмуляцию. Для главного действия дай ожидаемый и наблюдаемый результат со ссылкой на свидетельство. Отдельно укажи пропуски, ошибки и решение, которое ещё требуется от владельца. Техническую проверку и одобрение владельца фиксируй раздельно.
+- Для итоговой приёмки подготовь [наблюдения для ревью](../diff-review/references/evidence.md) на этой версии. Для каждой пары экрана и действия укажи ожидаемый и наблюдаемый результат на телефоне и компьютере, приложи отдельные PNG с синтетическими данными. Укажи пропуски. Общий тест и согласие владельца сами по себе не подтверждают работу экрана.

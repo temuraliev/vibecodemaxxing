@@ -7,14 +7,14 @@
 - **Фокус продуктов:** быстрая разработка качественных веб-приложений, лендингов, дашбордов и AI-сервисов.
 
 ## AI-среда и харнесс
-- **Среда:** Google Antigravity App / IDE.
-- **Свой плагин `vibecode-harness`:** 10 скиллов (`bootstrap-agents-md`, `spec-interview`, `frontend-design`, `react-nextjs-best-practices`, `plan-tdd`, `systematic-debug`, `verify-ui`, `diff-review`, `session-handoff`, `skill-creator`), read-only роутер `workflow-architect` и хуки `safety-guard`, `session-guard`, `verify-on-stop`.
-- **Подключённые плагины:** `Context7`, `Chrome DevTools`, `Modern Web Guidance`, `EGM`.
+- **Среда:** T3 Code с Codex и Google Antigravity. Уточнять, к какой среде и устройству применима рекомендация. Учитывать Telegram Mini Apps и Python-ботов наряду с веб-приложениями.
+- **Свой плагин `vibecode-harness`.** Сверяй предложения с [текущим набором скилов](../plugins/vibecode-harness/skills/), диспетчером `workflow-architect` и хуками `safety-guard`, `session-guard`, `verify-on-stop`. Оценивай, какую задачу улучшит скил. Указывай, проверяли ли именно его в сравнении с работой без скила, исследовали только методику или пока есть лишь гипотеза.
+- **Инструменты:** проверять доступность `Context7`, `Chrome DevTools`, `Modern Web Guidance` и `EGM` в текущей среде. Для Codex учитывать встроенный `skill-creator` и отдельный формат событий хуков.
 
 ## Главные цели (ради чего отбирать)
 1. **Качество и скорость UI/фронтенда:** избегать шаблонного AI-slop, делать выверенный дизайн и проверять реальный рендер в браузере.
 2. **Высокорычажные скиллы и MCP-инструменты:** находить готовые скиллы, паттерны оркестрации, `DESIGN.md`-референсы и MCP-серверы, которые реально экономят время или убирают типовые ошибки агента.
-3. **Ключевые релизы стека:** вовремя замечать важные изменения в Antigravity, Next.js, React, TypeScript и бесплатных open-source инструментах.
+3. **Ключевые релизы стека:** вовремя замечать важные изменения в T3 Code, Codex, Antigravity, Next.js, React, TypeScript и бесплатных open-source инструментах.
 
 ## Игнорировать
 - Enterprise-облако (GCP, Vertex AI, Gemini Enterprise, корпоративный IAM/биллинг).

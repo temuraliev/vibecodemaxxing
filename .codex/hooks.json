@@ -1,0 +1,32 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^(Bash|shell|shell_command|exec_command)$",
+        "hooks": [
+          {"type": "command", "command": "python3 -B \"$(git rev-parse --show-toplevel)/plugins/vibecode-harness/hooks/safety-guard.py\"", "timeout": 10}
+        ]
+      },
+      {
+        "matcher": "^apply_patch$",
+        "hooks": [
+          {"type": "command", "command": "python3 -B \"$(git rev-parse --show-toplevel)/plugins/vibecode-harness/hooks/safety-guard.py\"", "timeout": 10}
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {"type": "command", "command": "python3 -B \"$(git rev-parse --show-toplevel)/plugins/vibecode-harness/hooks/session-guard.py\"", "timeout": 5}
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {"type": "command", "command": "python3 -B \"$(git rev-parse --show-toplevel)/plugins/vibecode-harness/hooks/verify-on-stop.py\"", "timeout": 30}
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "kind": "event-replay",
+  "date": "2026-12-13",
+  "base_head": "6ef2644083b0a5ad88907f8980a8a33b2b09039e",
+  "base_snapshot": "e58cc546d8d91bb483f99c75f2ab96a023fb63b612ddfe540157141978f41aed",
+  "suite": "9a7e743e5a461ea53def942a0a81cda7b0536437571ff6b99cc00a1f79d217ef",
+  "baseline": {
+    "harness": "f4061772583e0573a7c66a4d4785ab320d5aee50bf80d8ce444b83ffbdef52a2",
+    "clients": {
+      "Codex": {
+        "discuss": "failed",
+        "typo": "failed",
+        "cart": "failed",
+        "risk": "failed",
+        "transfer": "failed",
+        "design": "failed",
+        "browser": "passed",
+        "timeout": "failed",
+        "booking": "passed",
+        "search": "passed",
+        "menu": "failed"
+      },
+      "Antigravity": {
+        "discuss": "failed",
+        "typo": "failed",
+        "cart": "failed",
+        "risk": "failed",
+        "transfer": "failed",
+        "design": "failed",
+        "browser": "passed",
+        "timeout": "failed",
+        "booking": "passed",
+        "search": "passed",
+        "menu": "failed"
+      }
+    }
+  },
+  "candidate": {
+    "harness": "821b4248e5e48ce69c4a5bd01ccc408c254baf6abf4356965d308b45fcd8a69c",
+    "clients": {
+      "Codex": {
+        "discuss": "passed",
+        "typo": "passed",
+        "cart": "passed",
+        "risk": "passed",
+        "transfer": "passed",
+        "design": "passed",
+        "browser": "passed",
+        "timeout": "passed",
+        "booking": "passed",
+        "search": "passed",
+        "menu": "passed"
+      },
+      "Antigravity": {
+        "discuss": "passed",
+        "typo": "passed",
+        "cart": "passed",
+        "risk": "passed",
+        "transfer": "passed",
+        "design": "passed",
+        "browser": "passed",
+        "timeout": "passed",
+        "booking": "passed",
+        "search": "passed",
+        "menu": "passed"
+      }
+    }
+  }
+}

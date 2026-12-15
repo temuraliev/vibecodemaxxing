@@ -1,0 +1,22 @@
+{
+  "location": "example-books",
+  "name": "Example Books (синтетический пример)",
+  "area": "Fictional town",
+  "goal": "Подтверждённое посещение магазина",
+  "languages": ["en"],
+  "channels": ["local", "site"],
+  "fields": ["address", "phone", "hours"],
+  "observations": [
+    {
+      "location": "example-books",
+      "channel": "local",
+      "date": "2026-09-01",
+      "source": "sample-1",
+      "facts": {"address": "12 Example Street", "hours": "Mon–Sat 10:00–18:00"}
+    }
+  ],
+  "prompts": [
+    {"id": "near", "kind": "discovery", "text": {"en": "Where can I buy books near the library?"}},
+    {"id": "open", "kind": "brand", "text": {"en": "When does Example Books close on Saturday?"}}
+  ]
+}

@@ -1,346 +1,147 @@
 #!/usr/bin/env python3
-"""Stop hook with zero-config verification for scripts/verify.sh or package.json."""
+"""Translate the local verification result into each host's stop protocol."""
 
-import glob
+import copy
 import hashlib
 import json
 import os
-import re
-import shutil
 import subprocess
 import sys
 
-STATE_PATH = os.environ.get("VIBECODE_VERIFY_STATE_FILE", "/tmp/vibecode-verify-state.json")
+sys.dont_write_bytecode = True
+import completion
+import progress
+import quality
+from hook_state import update_state
+from turn_state import event_root, remember_result, turn_base
+from verification import verify
+
 MAX_CONTINUATIONS = 2
-TAIL_LINES = 50
-PACKAGE_SCRIPT_KEYS = ("verify", "typecheck", "check")
-JS_TS_PATHSPECS = ("*.ts", "*.tsx", "*.js", "*.jsx", "*.mjs", "*.cjs")
-CHEAT_PATTERNS = (
-    re.compile(r"@ts-ignore\b"),
-    re.compile(r"@ts-expect-error\b"),
-    re.compile(r"eslint-disable(?:-next-line|-line)?\b"),
-    re.compile(r"\b(?:it|test|describe)\.skip\s*\("),
-    re.compile(r"\b(?:it|test|describe)\.only\s*\("),
-)
 
 
-def emit_stop():
-    sys.stdout.write(json.dumps({"decision": "stop"}))
-    sys.stdout.flush()
-
-
-def emit_continue(reason):
-    sys.stdout.write(json.dumps({"decision": "continue", "reason": reason}))
-    sys.stdout.flush()
-
-
-def load_state():
+def check_event(data, codex):
+    if not codex and data.get("terminationReason") != "NO_TOOL_CALL":
+        return {"status": "skipped", "reason": "Not a normal stop"}
+    root = event_root(data)
+    stale = {"root": str(root), "status": "failed",
+             "reason": "Workflow stale or unavailable. Check the original task and Git before edits."}
     try:
-        with open(STATE_PATH, "r", encoding="utf-8") as fh:
-            data = json.load(fh)
-            return data if isinstance(data, dict) else {}
-    except Exception:
-        return {}
-
-
-def save_state(state):
+        ticket = progress.before_stop(root, data)
+    except progress.ERRORS:
+        return stale
+    turn = turn_base(data, root)
+    result, full = run_checks(root, data, ticket, turn)
     try:
-        tmp_path = STATE_PATH + ".tmp"
-        with open(tmp_path, "w", encoding="utf-8") as fh:
-            json.dump(state, fh)
-        os.replace(tmp_path, STATE_PATH)
-    except Exception:
-        pass
+        if ticket:
+            progress.after_stop(root, ticket, result, full, turn[3])
+        else:
+            remember_result(turn[3], result["status"])
+        return result
+    except progress.ERRORS:
+        return {**stale, "reason": result["reason"] + ". " + stale["reason"]}
 
 
-def resolve_root(data):
-    cwd = data.get("cwd")
-    if isinstance(cwd, str) and cwd and os.path.isdir(cwd):
-        return cwd
-    workspaces = data.get("workspacePaths") or []
-    if isinstance(workspaces, list) and workspaces:
-        first = workspaces[0]
-        if isinstance(first, str) and first and os.path.isdir(first):
-            return first
-    return None
-
-
-def is_dirty_git_repo(root):
-    try:
-        proc = subprocess.run(
-            ["git", "-C", root, "status", "--porcelain"],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            timeout=5,
+def run_checks(root, data, workflow, turn):
+    ui = high = False
+    unchanged, revision, prior, _ = turn
+    if workflow:
+        row = dict(workflow[0], current=workflow[1])
+        # before_stop and after_stop still enforce the frozen scope and update
+        # the handoff snapshot. The application suite belongs to implementation.
+        if progress.phase(row) != "implement" or row.get("extension_start") == row["current"]:
+            return {"status": "skipped", "reason": "Полная проверка отложена до этапа реализации."}, False
+        if row.get("checking"):
+            return {"status": "skipped", "reason": "Идёт полная проверка."}, False
+        try:
+            high, ui, fix = completion.requirements(row, quality.read(root))
+        except progress.ERRORS:
+            return {"status": "skipped", "reason": "Не удалось прочитать журнал проверок."}, False
+        # The shorter Stop must not repeat a pinned full check or replay its inputs.
+        if (row.get("manual_result") and completion.has_full_check(row, ui, fix)
+                and os.environ.get("VIBECODE_VERIFY_BASE") in (None, "", row["current"]["base"])):
+            return dict(copy.deepcopy(row["manual_result"]), root=str(root), status="passed", source="check",
+                        reason="Полная проверка этой версии уже пройдена."), False
+    if unchanged:
+        return {"status": "skipped", "reason": "No changes in this turn"}, False
+    if not revision and (data.get("stop_hook_active") or data.get("continuationActive")):
+        return {"status": "skipped", "reason": "Missing retry history. Verify from original --base"}, False
+    result = verify(root, dirty_only=True, revision=revision, prior=prior, ui_impact=ui, high_risk=high)
+    if workflow:
+        # A subsequent turn may exclude unchanged files or start at a later commit.
+        target = workflow[1]
+        return result, not prior and (revision or target["head"]) == target["base"]
+    review = result.get("review")
+    if review and result["reason"] != "Clean working tree":
+        result["reason"] += (
+            f". Review ({review['risk']}, independent={review['independent']}): "
+            + ", ".join(review["required"])
         )
-    except Exception:
-        return False
-
-    if proc.returncode != 0:
-        return os.environ.get("VIBECODE_VERIFY_NON_GIT") == "1"
-
-    return bool(proc.stdout.strip())
+        if review.get("ui_evidence"):
+            result["reason"] += ", ui=" + review["ui_evidence"]
+        if review.get("test_review"):
+            result["reason"] += ", test-review=" + review["test_review"]
+    return result, False
 
 
-def _version_key(path):
-    parts = re.findall(r"\d+", os.path.basename(os.path.dirname(path)))
-    return tuple(int(p) for p in parts)
+def retry_failure(data, result, codex):
+    if codex:
+        # Codex sends this flag on a continuation requested by a Stop hook.
+        return not data.get("stop_hook_active", False)
+
+    key = str(data.get("conversationId") or "default") + ":" + result["root"]
+    digest = hashlib.sha256(result["reason"].encode()).hexdigest()
+    with update_state("verify", "VIBECODE_VERIFY_STATE_FILE") as state:
+        previous = state.pop(key, {}) if data.get("continuationActive") else {}
+        if not isinstance(previous, dict) or type(previous.get("retries", 0)) is not int:
+            previous = {}
+        retries = previous.get("retries", 0)
+        if previous.get("last_hash") == digest or retries >= MAX_CONTINUATIONS:
+            state[key] = {"retries": MAX_CONTINUATIONS, "last_hash": digest}
+            return False
+        state[key] = {"retries": retries + 1, "last_hash": digest}
+        return True
 
 
-def build_env():
-    env = os.environ.copy()
-    home = os.path.expanduser("~")
-    candidates = [
-        "/opt/homebrew/bin",
-        "/usr/local/bin",
-        os.path.join(home, ".volta", "bin"),
-        os.path.join(home, ".bun", "bin"),
-        os.path.join(home, ".local", "share", "fnm", "aliases", "default", "bin"),
-        os.path.join(home, ".asdf", "shims"),
-        os.path.join(home, ".local", "share", "mise", "shims"),
-    ]
-    nvm_bins = glob.glob(os.path.join(home, ".nvm", "versions", "node", "*", "bin"))
-    if nvm_bins:
-        nvm_bins.sort(key=_version_key)
-        candidates.append(nvm_bins[-1])
-
-    current_path = env.get("PATH", "")
-    path_parts = [p for p in current_path.split(os.pathsep) if p]
-    extra = [c for c in candidates if os.path.isdir(c) and c not in path_parts]
-    if extra:
-        env["PATH"] = os.pathsep.join(path_parts + extra)
-
-    env["CI"] = "true"
-    return env
-
-
-def detect_package_manager(root, path_env):
-    lock_candidates = []
-    if os.path.isfile(os.path.join(root, "pnpm-lock.yaml")):
-        lock_candidates.append("pnpm")
-    elif os.path.isfile(os.path.join(root, "yarn.lock")):
-        lock_candidates.append("yarn")
-    elif os.path.isfile(os.path.join(root, "bun.lockb")) or os.path.isfile(
-        os.path.join(root, "bun.lock")
-    ):
-        lock_candidates.append("bun")
-
-    if "npm" not in lock_candidates:
-        lock_candidates.append("npm")
-
-    for pm in lock_candidates:
-        if shutil.which(pm, path=path_env):
-            return pm
-    return None
-
-
-def resolve_verify_command(root, env):
-    verify_script = os.path.join(root, "scripts", "verify.sh")
-    if os.path.isfile(verify_script) and os.access(verify_script, os.X_OK):
-        return [verify_script], "scripts/verify.sh"
-
-    pkg_path = os.path.join(root, "package.json")
-    if not os.path.isfile(pkg_path):
-        return None, None
-
+def response(data):
+    codex = data.get("hook_event_name") == "Stop"
+    if os.environ.get("VIBECODE_VERIFY_ON_STOP") == "0":
+        if codex:
+            return {}
+        return {"decision": "stop", "status": "skipped", "reason": "Verification disabled"}
     try:
-        with open(pkg_path, "r", encoding="utf-8") as fh:
-            pkg = json.load(fh)
-    except Exception:
-        return None, None
+        result = check_event(data, codex)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        result = {"status": "skipped", "reason": str(exc)}
+    retry = False
+    if result["status"] == "failed":
+        try:
+            retry = retry_failure(data, result, codex)
+        except OSError:
+            # Keep the failed verdict even if retry state cannot be saved.
+            retry = not data.get("continuationActive", False)
 
-    scripts = pkg.get("scripts")
-    if not isinstance(scripts, dict):
-        return None, None
-
-    chosen_key = None
-    for key in PACKAGE_SCRIPT_KEYS:
-        val = scripts.get(key)
-        if isinstance(val, str) and val.strip():
-            chosen_key = key
-            break
-
-    if not chosen_key:
-        return None, None
-
-    pm = detect_package_manager(root, env.get("PATH", ""))
-    if not pm:
-        return None, None
-
-    if pm == "yarn":
-        cmd = ["yarn", chosen_key]
-        label = "yarn {}".format(chosen_key)
-    else:
-        cmd = [pm, "run", chosen_key]
-        label = "{} run {}".format(pm, chosen_key)
-    return cmd, label
-
-
-def extract_tail(text):
-    lines = [line for line in text.splitlines() if line.strip()]
-    return "\n".join(lines[-TAIL_LINES:])
-
-
-def find_diff_cheating(root):
-    if os.environ.get("VIBECODE_ALLOW_SUPPRESSIONS") == "1":
-        return []
-
-    has_head = (
-        subprocess.run(
-            ["git", "-C", root, "rev-parse", "--verify", "HEAD"],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            timeout=5,
-        ).returncode
-        == 0
-    )
-
-    diff_cmd = ["git", "-C", root, "diff"]
-    if has_head:
-        diff_cmd.append("HEAD")
-    diff_cmd.extend(["--unified=0", "--"])
-    diff_cmd.extend(JS_TS_PATHSPECS)
-
-    try:
-        proc = subprocess.run(
-            diff_cmd,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            timeout=5,
-        )
-    except Exception:
-        return []
-
-    if proc.returncode != 0 or not proc.stdout:
-        return []
-
-    findings = []
-    current_file = "unknown"
-    for line in proc.stdout.splitlines():
-        if line.startswith("+++ b/"):
-            current_file = line[6:]
-            continue
-        if line.startswith("+++ ") or not line.startswith("+"):
-            continue
-        added = line[1:]
-        if "vibecode-allow:" in added:
-            continue
-        if any(pat.search(added) for pat in CHEAT_PATTERNS):
-            findings.append("{}: {}".format(current_file, added.strip()))
-            if len(findings) >= 10:
-                break
-
-    return findings
-
-
-def handle_failure(state, state_key, entry, reason_text, hash_source):
-    err_hash = hashlib.sha256(hash_source.encode("utf-8")).hexdigest()
-    if err_hash == entry.get("last_hash"):
-        state[state_key] = {"retries": MAX_CONTINUATIONS, "last_hash": err_hash}
-        save_state(state)
-        emit_stop()
-        return
-
-    state[state_key] = {
-        "retries": int(entry.get("retries", 0)) + 1,
-        "last_hash": err_hash,
-    }
-    save_state(state)
-    emit_continue(reason_text)
+    if codex:
+        message = (f"{result['reason']} [{result['status']}]" if result.get("workflow")
+                   else f"[{result['status']}] {result['reason']}")
+        if result.get("warning"):
+            message += ". " + result["warning"]
+        if retry:
+            return {"decision": "block", "reason": message}
+        return {"systemMessage": message}
+    return {"decision": "continue" if retry else "stop", **result}
 
 
 def main():
-    if os.environ.get("VIBECODE_VERIFY_ON_STOP") == "0":
-        emit_stop()
-        return
-
-    raw = sys.stdin.read()
     try:
-        data = json.loads(raw) if raw.strip() else {}
-    except Exception:
-        emit_stop()
-        return
-
-    if data.get("terminationReason") != "NO_TOOL_CALL":
-        emit_stop()
-        return
-
-    root = resolve_root(data)
-    if not root:
-        emit_stop()
-        return
-
-    if not is_dirty_git_repo(root):
-        emit_stop()
-        return
-
-    conv_id = str(data.get("conversationId") or "default")
-    state_key = "{}:{}".format(conv_id, os.path.realpath(root))
-    continuation_active = bool(data.get("continuationActive", False))
-
-    state = load_state()
-    if not continuation_active:
-        entry = {"retries": 0, "last_hash": ""}
-    else:
-        entry = state.get(state_key) or {"retries": 0, "last_hash": ""}
-
-    if int(entry.get("retries", 0)) >= MAX_CONTINUATIONS:
-        emit_stop()
-        return
-
-    findings = find_diff_cheating(root)
-    if findings:
-        findings_text = "\n".join(findings)
-        reason = (
-            "Anti-testwashing guard detected forbidden suppressions or skipped tests "
-            "in added diff lines. Fix the root cause (or add '// vibecode-allow: <reason>' "
-            "only if strictly unavoidable):\n\n{}".format(findings_text)
+        data = json.load(sys.stdin)
+        if not isinstance(data, dict):
+            raise TypeError("Invalid stop payload")
+    except (TypeError, ValueError):
+        print(
+            json.dumps({"decision": "stop", "status": "skipped", "reason": "Invalid stop payload"})
         )
-        handle_failure(state, state_key, entry, reason, findings_text)
         return
-
-    env = build_env()
-    cmd, label = resolve_verify_command(root, env)
-    if not cmd:
-        emit_stop()
-        return
-
-    try:
-        proc = subprocess.run(
-            cmd,
-            cwd=root,
-            env=env,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            timeout=25,
-        )
-        rc = proc.returncode
-        output = proc.stdout or ""
-    except subprocess.TimeoutExpired as exc:
-        rc = 124
-        partial = exc.stdout or ""
-        if isinstance(partial, bytes):
-            partial = partial.decode("utf-8", errors="replace")
-        output = partial + "\n{} timed out after 25s.".format(label)
-    except Exception as exc:
-        rc = 1
-        output = "Failed to execute {}: {}".format(label, exc)
-
-    if rc == 0:
-        if state_key in state:
-            del state[state_key]
-            save_state(state)
-        emit_stop()
-        return
-
-    tail = extract_tail(output) or "{} failed with no output.".format(label)
-    reason = "{} failed (exit {}). Fix these errors before finishing:\n\n{}".format(
-        label, rc, tail
-    )
-    handle_failure(state, state_key, entry, reason, tail)
+    print(json.dumps(response(data)))
 
 
 if __name__ == "__main__":

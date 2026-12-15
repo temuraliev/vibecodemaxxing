@@ -1,0 +1,24 @@
+{
+  "forbid": [
+    {
+      "from": "plugins/vibecode-harness/hooks/decision.py",
+      "to": "plugins/vibecode-harness/hooks/verification.py",
+      "reason": "The decision checker consumes local data. Only the verifier runs project commands."
+    },
+    {
+      "from": "plugins/vibecode-harness/hooks/architecture.py",
+      "to": "plugins/vibecode-harness/hooks/verification.py",
+      "reason": "Import analysis must remain usable without loading the command runner."
+    },
+    {
+      "from": "plugins/vibecode-harness/hooks/review_policy.py",
+      "to": "plugins/vibecode-harness/hooks/verification.py",
+      "reason": "Policy classifies changes and receives the Git reader from the caller."
+    },
+    {
+      "from": "plugins/vibecode-harness/hooks/",
+      "to": "plugins/vibecode-harness/tools/",
+      "reason": "Keep command-line tools isolated from hook imports. Pass explicit arguments when a project needs a tool."
+    }
+  ]
+}

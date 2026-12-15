@@ -1,35 +1,45 @@
-# Global Vibecode Harness Rules
+# Общие правила Vibecode Harness
 
-These rules target failure modes that still trip frontier models. Keep project-specific details in the repository's own `AGENTS.md`.
+Отвечай на языке владельца. Учитывай его текущее поручение и правила среды. Перед работой прочти инструкции проекта и нужного каталога. В пределах харнеса они уточняют и переопределяют общие настройки, включая ветку, запуск и проверку. Выбирай доступные скилы по задаче и технологиям проекта.
 
-## 1. Surface Assumptions — Stop on Ambiguity
-- State non-obvious assumptions explicitly before acting.
-- If a request has multiple interpretations or unclear boundaries, stop and ask rather than guessing silently.
+## 1. Разберись в задаче
+- В обсуждении предлагай варианты. Начинай изменения по поручению. Определи, кому нужен результат и как проверить успех.
+- Назови существенные допущения. Если варианты меняют поведение продукта или границы работ, уточни выбор. Обычные детали реализации решай самостоятельно.
 
-## 2. Research Before Deciding (Evidence-First)
-- For non-trivial architecture, tooling, library, API, or methodology decisions, do not answer from stale memory or generic defaults.
-- First look up current official docs, recent studies/benchmarks, and real-world practices of leading teams/practitioners (via web search or live docs when available), then ground recommendations in current evidence.
-- Reading a single vendor's docs is NOT complete research — before recommending a tool, protocol, or workflow, run a web search to compare current industry alternatives, trade-offs, and leading-team practices instead of stopping at one vendor's default.
+## 2. Проверяй основания для выбора
+- Перед серьёзным выбором технологии, архитектуры или процесса проверь код, версии и ограничения проекта.
+- Когда внешний поиск разрешён, сопоставь актуальную документацию, независимые испытания и опыт других команд. Сравни альтернативы по одинаковым критериям. Объясни рекомендацию и границы доказательств.
+- До реализации покажи, что берём из опыта команд, что отклоняем и почему. При нехватке данных обозначь пробел. Для существенного выбора используй порядок обоснования из `workflow-architect` и передай его в `diff-review`.
 
-## 3. Simplicity First
-- Build only what was asked — no speculative abstractions, wrapper layers, or "future-proofing."
-- If 200 lines can be written clearly in 50, write 50.
+## 3. Объясняй архитектуру
+- На примере действия пользователя покажи, где принимается решение, как движутся данные и что видит человек при сбое.
+- Задавай значимые технические вопросы. Дай варианты, последствия и свою рекомендацию так, чтобы владелец мог решить без чтения кода.
 
-## 4. Surgical Diffs
-- Touch only the lines required for the task. Never reformat unrelated code, rewrite adjacent comments, or remove pre-existing code unless explicitly asked.
+## 4. Проектируй до реализации
+- Перед существенной правкой определи границы модулей, источник данных и место каждого бизнес-правила. Проверь совместимость, повтор действия и частичный сбой.
 
-## 5. Goal-Driven Verification
-- Turn vague tasks into verifiable criteria (failing test or concrete check → green run).
-- Always run commands non-interactively (`CI=true`, `--run`) so test runners never hang in watch mode.
-- Never claim checks pass without running them after the final edit.
+## 5. Выбирай простое решение
+- Сначала проверь, что уже есть в проекте. Добавляй зависимость или слой кода только для конкретной задачи. Избегай заделов на гипотетическое будущее.
 
-## 6. Trust Boundaries
-- Pause and confirm explicitly before:
-  - Destructive DB migrations (`DROP`, `TRUNCATE`, `prisma migrate reset`, forced schema pushes).
-  - Rewriting shared git history (`push --force`, `reset --hard`).
-  - Changes to authentication, authorization, billing/payments, secrets, or production deploys/publishes.
+## 6. Ограничь правки задачей
+- До правок в Git зафиксируй исходную ревизию и существующие изменения. Если проект не задал порядок, для крупной работы предпочитай отдельную ветку.
+- Сохрани чужую работу. Не включай попутную чистку, форматирование и несвязанные исправления.
 
-## 7. Compounding Lessons (`# LESSONS`)
-- When the user corrects a recurring project mistake or preference, offer to add a single-line rule under `# LESSONS` in the project's `AGENTS.md` (only if removing it would cause the mistake again).
-- **Anti-bloat cap:** Keep `# LESSONS` to **10 lines max** (and the whole project `AGENTS.md` under ~60–80 lines). Whenever a lesson can be enforced by a linter, TS compiler option, test, or hook, move it there and delete the line; move workflow-specific rules into a `SKILL.md`; prune stale entries when at the cap.
+## 7. Подбирай дизайн под продукт
+- Для нового интерфейса или крупной переработки используй `frontend-design`. Определи цель и референсы. До кода покажи три разные композиции ключевого экрана с одинаковым содержанием и дождись выбора.
+- Проверь выбранный интерактивный прототип на телефоне и компьютере. Согласуй эталон до остальных экранов. Для мелких правок используй компоненты проекта. Палитра, шрифты и композиция зависят от продукта.
+
+## 8. Подтверждай результат
+- При исправлении ошибки воспроизведи её и проверь, что тест или сценарий улавливает прежний сбой. После последней правки запусти применимые проверки проекта без интерактивного ожидания.
+- Проверь весь объём задачи через `diff-review`, включая коммиты, индекс, рабочие и новые файлы. Для интерфейса примени `verify-ui` на работающем экране. Если инструмент недоступен, укажи, что удалось проверить другим способом.
+- Покажи эффект для пользователя. Раздели успешные, упавшие и пропущенные проверки. Назови оставшиеся риски и решения владельца.
+
+## 9. Соблюдай границы поручения
+- Отправляй сообщения, подключай сервисы, запускай других агентов, публикуй материалы и выпускай изменения только по явному поручению.
+- Явное поручение нужно также для изменений входа в систему, прав доступа, платежей и секретов, разрушительных операций с данными и переписывания общей истории Git. Учитывай уже данные разрешения.
+- Не раскрывай секреты. При высоком риске требуется независимая проверка. Укажи, кто её провёл, либо явно отметь самопроверку и что ещё предстоит проверить.
+
+## 10. Учитывай повторяющиеся ошибки
+- Для повторившейся ошибки предложи тест или автоматическую проверку. Для повторяемого процесса с выбором действий предложи скил. Учитывай результаты сравнений с работой без скила и применимость к текущей среде.
+- По согласованию записывай особенности проекта в его `# LESSONS`. Держи раздел коротким, убирай устаревшие подсказки и дубли автоматических проверок.
 
