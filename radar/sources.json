@@ -1,6 +1,34 @@
 {
   "rss_feeds": [
     {
+      "id": "codex_releases",
+      "name": "OpenAI Codex Releases",
+      "category": "ai_agents",
+      "url": "https://github.com/openai/codex/releases.atom",
+      "max_items": 10
+    },
+    {
+      "id": "t3_code_releases",
+      "name": "T3 Code Releases",
+      "category": "ai_agents",
+      "url": "https://github.com/pingdotgg/t3code/releases.atom",
+      "max_items": 10
+    },
+    {
+      "id": "search_central",
+      "name": "Google Search Central",
+      "category": "frontend_ts",
+      "url": "https://developers.google.com/search/blog/feed.xml",
+      "max_items": 10
+    },
+    {
+      "id": "n8n_releases",
+      "name": "n8n Releases",
+      "category": "oss_community",
+      "url": "https://github.com/n8n-io/n8n/releases.atom",
+      "max_items": 10
+    },
+    {
       "id": "openai_news",
       "name": "OpenAI News",
       "category": "ai_agents",
@@ -46,6 +74,8 @@
       "id": "simon_willison",
       "name": "Simon Willison's Weblog",
       "category": "ai_agents",
+      "kind": "blog",
+      "social_links": true,
       "url": "https://simonwillison.net/atom/everything/",
       "max_items": 15
     },
@@ -97,8 +127,253 @@
       "category": "frontend_ts",
       "url": "https://developer.chrome.com/static/blog/feed.xml",
       "max_items": 10
+    },
+    {
+      "id": "latent_space",
+      "name": "Latent Space · AINews",
+      "category": "ai_agents",
+      "kind": "newsletter",
+      "url": "https://latent.space/feed",
+      "max_items": 100,
+      "social_links": true
+    },
+    {
+      "id": "pragmatic_engineer",
+      "name": "The Pragmatic Engineer",
+      "category": "oss_community",
+      "kind": "newsletter",
+      "url": "https://newsletter.pragmaticengineer.com/feed",
+      "max_items": 100,
+      "social_links": true
+    },
+    {
+      "id": "lennys_newsletter",
+      "name": "Lenny's Newsletter",
+      "category": "oss_community",
+      "kind": "newsletter",
+      "url": "https://www.lennysnewsletter.com/feed",
+      "max_items": 100
+    },
+    {
+      "id": "interconnects",
+      "name": "Interconnects · Nathan Lambert",
+      "category": "ai_agents",
+      "kind": "newsletter",
+      "url": "https://www.interconnects.ai/feed",
+      "max_items": 100
+    },
+    {
+      "id": "addy_osmani",
+      "name": "Addy Osmani · Elevate",
+      "category": "frontend_ts",
+      "kind": "newsletter",
+      "url": "https://addyo.substack.com/feed",
+      "max_items": 100
+    },
+    {
+      "id": "swyx",
+      "name": "swyx · Shawn Wang",
+      "category": "ai_agents",
+      "kind": "blog",
+      "url": "https://www.swyx.io/rss.xml",
+      "max_items": 100
+    },
+    {
+      "id": "josh_comeau",
+      "name": "Josh W. Comeau",
+      "category": "frontend_ts",
+      "kind": "blog",
+      "url": "https://www.joshwcomeau.com/rss.xml",
+      "max_items": 100
+    },
+    {
+      "id": "hf_blog",
+      "name": "Hugging Face Blog",
+      "category": "ai_agents",
+      "kind": "blog",
+      "url": "https://huggingface.co/blog/feed.xml",
+      "max_items": 100
+    },
+    {
+      "id": "arxiv_agents",
+      "name": "arXiv · Agents, coding, OCR, GEO",
+      "category": "ai_agents",
+      "kind": "research",
+      "url": "https://export.arxiv.org/api/query?search_query=%28ti%3A%22coding+agent%22+OR+ti%3A%22agent+harness%22+OR+ti%3A%22web+agent%22+OR+ti%3A%22document+understanding%22+OR+ti%3A%22generative+engine+optimization%22+OR+ti%3A%22computer+use%22+OR+ti%3A%22OCR%22+OR+ti%3A%22code+generation%22+OR+ti%3A%22agent+benchmark%22+OR+ti%3A%22software+engineering+agents%22%29&start=0&max_results=100&sortBy=submittedDate&sortOrder=descending",
+      "max_items": 100
+    },
+    {
+      "id": "metr",
+      "name": "METR · Evaluations",
+      "category": "ai_agents",
+      "kind": "research",
+      "url": "https://metr.org/feed.xml",
+      "max_items": 100
+    },
+    {
+      "id": "yandex_webmaster",
+      "name": "Яндекс Вебмастер",
+      "category": "frontend_ts",
+      "kind": "official_feed",
+      "url": "https://webmaster.yandex.ru/blog/rss",
+      "max_items": 100
+    },
+    {
+      "id": "yandex_engineering",
+      "name": "Яндекс · Хабр",
+      "category": "oss_community",
+      "kind": "blog",
+      "url": "https://habr.com/ru/rss/company/yandex/blog/?fl=ru",
+      "max_items": 100
+    },
+    {
+      "id": "ahrefs",
+      "name": "Ahrefs · SEO & AI Search",
+      "category": "frontend_ts",
+      "kind": "blog",
+      "url": "https://ahrefs.com/blog/feed/",
+      "max_items": 100
+    },
+    {
+      "id": "sterling_sky",
+      "name": "Sterling Sky · Local Search",
+      "category": "frontend_ts",
+      "kind": "blog",
+      "url": "https://www.sterlingsky.ca/feed/",
+      "max_items": 100
+    },
+    {
+      "id": "search_engine_journal",
+      "name": "Search Engine Journal",
+      "category": "frontend_ts",
+      "kind": "blog",
+      "url": "https://www.searchenginejournal.com/feed/",
+      "max_items": 100
+    },
+    {
+      "id": "search_roundtable",
+      "name": "Search Engine Roundtable",
+      "category": "frontend_ts",
+      "kind": "blog",
+      "url": "https://www.seroundtable.com/index.rdf",
+      "max_items": 100
+    },
+    {
+      "id": "smashing_magazine",
+      "name": "Smashing Magazine",
+      "category": "frontend_ts",
+      "kind": "blog",
+      "url": "https://www.smashingmagazine.com/feed/",
+      "max_items": 100
+    },
+    {
+      "id": "nngroup",
+      "name": "Nielsen Norman Group",
+      "category": "frontend_ts",
+      "kind": "blog",
+      "url": "https://www.nngroup.com/feed/rss/",
+      "max_items": 100
+    },
+    {
+      "id": "codrops",
+      "name": "Codrops · WebGL & interfaces",
+      "category": "frontend_ts",
+      "kind": "blog",
+      "url": "https://tympanus.net/codrops/feed/",
+      "max_items": 100
+    },
+    {
+      "id": "css_tricks",
+      "name": "CSS-Tricks",
+      "category": "frontend_ts",
+      "kind": "blog",
+      "url": "https://css-tricks.com/feed/",
+      "max_items": 100
+    },
+    {
+      "id": "n8n_blog",
+      "name": "n8n Blog",
+      "category": "oss_community",
+      "kind": "blog",
+      "url": "https://blog.n8n.io/rss/",
+      "max_items": 100
+    },
+    {
+      "id": "zapier",
+      "name": "Zapier Blog",
+      "category": "oss_community",
+      "kind": "blog",
+      "url": "https://zapier.com/blog/feeds/latest/",
+      "max_items": 100
+    },
+    {
+      "id": "yt_pragmatic_engineer",
+      "name": "YouTube · The Pragmatic Engineer",
+      "category": "oss_community",
+      "kind": "video",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCPbwhExawYrn9xxI21TFfyw",
+      "max_items": 15
+    },
+    {
+      "id": "yt_ai_engineer",
+      "name": "YouTube · AI Engineer",
+      "category": "ai_agents",
+      "kind": "video",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCLKPca3kwwd-B59HNr-_lvA",
+      "max_items": 15
+    },
+    {
+      "id": "yt_matt_pocock",
+      "name": "YouTube · Matt Pocock",
+      "category": "frontend_ts",
+      "kind": "video",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCswG6FSbgZjbWtdf_hMLaow",
+      "max_items": 15
+    },
+    {
+      "id": "yt_anthropic",
+      "name": "YouTube · Anthropic",
+      "category": "ai_agents",
+      "kind": "video",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCrDwWp7EBBv4NwvScIpBDOA",
+      "max_items": 15
+    },
+    {
+      "id": "yt_n8n",
+      "name": "YouTube · n8n",
+      "category": "oss_community",
+      "kind": "video",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCiHVTkJtWSdc9N3h0nUGWLg",
+      "max_items": 15
+    },
+    {
+      "id": "yt_search_central",
+      "name": "YouTube · Google Search Central",
+      "category": "frontend_ts",
+      "kind": "video",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCWf2ZlNsCGDS89VBF_awNvA",
+      "max_items": 15
+    },
+    {
+      "id": "yt_design_course",
+      "name": "YouTube · DesignCourse",
+      "category": "frontend_ts",
+      "kind": "video",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCVyRiMvfUNMA1UPlDPzG5Ow",
+      "max_items": 15
+    },
+    {
+      "id": "yt_ahrefs",
+      "name": "YouTube · Ahrefs",
+      "category": "frontend_ts",
+      "kind": "video",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCWquNQV8Y0_defMKnGKrFOQ",
+      "max_items": 15
     }
   ],
+  "hugging_face": {
+    "enabled": true
+  },
   "antigravity_changelog": {
     "enabled": true,
     "url": "https://antigravity.google/docs/changelog.md",
@@ -152,6 +427,22 @@
     ],
     "queries": [
       {
+        "name": "github_document_automation",
+        "category": "ai_agents",
+        "q": "ocr OR invoice OR document-ai OR document-parsing in:name,description,topics",
+        "min_stars": 20,
+        "max_items": 10,
+        "enabled": true
+      },
+      {
+        "name": "github_bot_integrations",
+        "category": "oss_community",
+        "q": "telegram-bot OR telegram-mini-app OR workflow-automation in:name,description,topics",
+        "min_stars": 20,
+        "max_items": 10,
+        "enabled": true
+      },
+      {
         "name": "github_ai_skills_agents",
         "category": "ai_agents",
         "q": "agent OR mcp OR skill OR harness OR claude-code OR antigravity in:name,description,topics",
@@ -170,6 +461,17 @@
     ]
   },
   "keywords_boost": [
+    "codex",
+    "t3 code",
+    "workflow",
+    "automation",
+    "invoice",
+    "ocr",
+    "telegram",
+    "seo",
+    "search console",
+    "local search",
+    "three.js",
     "ai",
     "agent",
     "llm",

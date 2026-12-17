@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Tech Radar fetcher: collects RSS/Atom feeds, Antigravity changelog,
-Hacker News, Lobste.rs, and trending GitHub repositories with URL deduplication."""
+"""Collect public Tech Radar sources and merge equivalent article and post links."""
 
 import argparse
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
@@ -15,13 +15,17 @@ import ssl
 import subprocess
 import sys
 from typing import Any, Dict, List, Optional, Tuple
-from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
+from urllib.parse import urlencode
 import urllib.request
 import xml.etree.ElementTree as ET
 
+from radar_editor import BATCH_SIZE
+from radar_screen import screen_reason
+from radar_sources import (distinguish_discussion, hf_records, hf_urls, normalize_url,
+                           social_records, source_order)
+
 USER_AGENT = "VibecodeRadar/1.0"
 HTTP_TIMEOUT = 10
-TRACKING_PARAMS = {"ref", "source", "fbclid", "gclid", "mc_cid", "mc_eid"}
 PRIORITY_SOURCES = {"antigravity_changelog", "claude_code_releases", "mcp_spec_releases"}
 
 
@@ -75,25 +79,6 @@ def parse_dt(raw: Optional[str]) -> Optional[datetime]:
     return None
 
 
-def normalize_url(url: str) -> str:
-    """Normalize URL for reliable cross-source deduplication."""
-    if not url:
-        return ""
-    parsed = urlparse(url.strip())
-    scheme = (parsed.scheme or "https").lower()
-    netloc = parsed.netloc.lower()
-    if netloc.startswith("www."):
-        netloc = netloc[4:]
-    path = parsed.path.rstrip("/") or "/"
-    filtered_qs = [
-        (k, v)
-        for k, v in parse_qsl(parsed.query, keep_blank_values=False)
-        if not k.lower().startswith("utm_") and k.lower() not in TRACKING_PARAMS
-    ]
-    query = urlencode(sorted(filtered_qs))
-    return urlunparse((scheme, netloc, path, "", query, ""))
-
-
 def http_get(url: str, headers: Optional[Dict[str, str]] = None) -> bytes:
     """Perform a GET request with standard User-Agent, gzip handling, and timeout."""
     req_headers = {"User-Agent": USER_AGENT, "Accept-Encoding": "gzip"}
@@ -138,8 +123,12 @@ def parse_feed(feed_cfg: Dict[str, Any], cutoff: datetime) -> List[Dict[str, Any
     raw = http_get(feed_cfg["url"])
     root = ET.fromstring(raw)
     root_name = local_tag(root.tag).lower()
+    if root_name not in ("rss", "rdf", "feed"):
+        raise ValueError("Expected RSS or Atom")
     items: List[Dict[str, Any]] = []
     max_items = int(feed_cfg.get("max_items", 10))
+    now = datetime.now(timezone.utc)
+    kind = feed_cfg.get("kind", "official_feed")
 
     if root_name == "rss" or root_name == "rdf":
         nodes = [el for el in root.iter() if local_tag(el.tag) == "item"]
@@ -148,8 +137,10 @@ def parse_feed(feed_cfg: Dict[str, Any], cutoff: datetime) -> List[Dict[str, Any
         nodes = [el for el in root.iter() if local_tag(el.tag) == "entry"]
         is_atom = True
 
+    publications = 0
+    dated = False
     for node in nodes:
-        if len(items) >= max_items:
+        if publications >= max_items:
             break
         title = clean_text(child_text(node, ("title",)), limit=180)
         if not title:
@@ -175,26 +166,44 @@ def parse_feed(feed_cfg: Dict[str, Any], cutoff: datetime) -> List[Dict[str, Any
         if not link or not link.startswith(("http://", "https://")):
             continue
 
-        dt_raw = child_text(node, ("published", "pubDate", "date", "updated"))
-        dt = parse_dt(dt_raw)
-        if dt and dt < cutoff:
+        published = child_text(node, ("published", "pubDate", "date"))
+        dt = parse_dt(published or child_text(node, ("updated",)))
+        if not dt:
+            continue
+        dated = True
+        if not cutoff <= dt <= now:
             continue
 
         snippet_raw = child_text(node, ("summary", "description", "content", "encoded"))
+        if kind == "video" and not snippet_raw:
+            snippet_raw = next((el.text for el in node.iter() if local_tag(el.tag) == "description"), "")
         items.append(
             {
                 "source_id": feed_cfg["id"],
                 "source_name": feed_cfg["name"],
-                "source_type": "official_feed",
+                "source_type": kind,
                 "category": feed_cfg["category"],
                 "title": title,
                 "url": link,
-                "published_at": dt.isoformat() if dt else None,
+                "published_at": dt.isoformat() if published else None,
                 "score": None,
                 "snippet": clean_text(snippet_raw, limit=240),
             }
         )
+        if not published:
+            items[-1]["discovered_via"] = [
+                dict(source=feed_cfg["name"], url=link, date=dt.isoformat())]
+        publications += 1
+        if feed_cfg.get("social_links"):
+            body = child_text(node, ("encoded", "content")) or snippet_raw
+            items.extend(social_records(body, items[-1]))
+    if nodes and not dated:
+        raise ValueError("No readable dated publications in feed")
     return items
+
+
+def fetch_hugging_face(url, models, cutoff, now):
+    return hf_records(http_get(url), models, cutoff, now, parse_dt, clean_text)
 
 
 def parse_antigravity_changelog(cfg: Dict[str, Any], cutoff: datetime) -> List[Dict[str, Any]]:
@@ -306,6 +315,7 @@ def fetch_hacker_news(cfg: Dict[str, Any], cutoff: datetime) -> List[Dict[str, A
                 "category": cfg.get("category", "oss_community"),
                 "title": clean_text(hit.get("title"), limit=180),
                 "url": story_url,
+                "discussion_url": hn_url,
                 "published_at": dt.isoformat() if dt else None,
                 "score": int(hit.get("points") or 0),
                 "snippet": f"HN points: {hit.get('points', 0)}, comments: {hit.get('num_comments', 0)} ({hn_url})",
@@ -346,6 +356,7 @@ def fetch_lobsters(cfg: Dict[str, Any], cutoff: datetime) -> List[Dict[str, Any]
                 "category": cfg.get("category", "oss_community"),
                 "title": clean_text(story.get("title"), limit=180),
                 "url": story_url,
+                "discussion_url": story.get("comments_url"),
                 "published_at": dt.isoformat() if dt else None,
                 "score": score,
                 "snippet": f"Tags: {', '.join(sorted(tags))}; comments: {story.get('comment_count', 0)}",
@@ -466,7 +477,8 @@ def fetch_github_trending_page(
                 "category": category,
                 "title": f"{repo}{title_suffix}",
                 "url": f"https://github.com/{repo}",
-                "published_at": now.isoformat(),
+                "published_at": None,
+                "discovered_via": [dict(source="GitHub Trending", url=url, date=now.isoformat())],
                 "score": gain,
                 "snippet": desc or "Trending repository on GitHub.",
             }
@@ -475,19 +487,17 @@ def fetch_github_trending_page(
 
 
 def load_seen(path: Path) -> Dict[str, Dict[str, str]]:
-    """Load persisted per-mode seen URL map."""
-    if not path.exists():
-        return {"daily": {}, "weekly": {}}
+    """Never overwrite a temporarily unreadable history with an empty map."""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-        if isinstance(data, dict):
-            return {
-                "daily": dict(data.get("daily") or {}),
-                "weekly": dict(data.get("weekly") or {}),
-            }
-    except (OSError, ValueError):
-        pass
-    return {"daily": {}, "weekly": {}}
+    except FileNotFoundError:
+        return {"daily": {}, "weekly": {}}
+    for mode in ("daily", "weekly"):
+        if not isinstance(data, dict) or not isinstance(data.get(mode), dict):
+            raise ValueError("Invalid Radar history")
+        if not all(isinstance(stamp, str) for stamp in data[mode].values()):
+            raise ValueError("Invalid Radar history timestamp")
+    return data
 
 
 def save_seen(path: Path, seen: Dict[str, Dict[str, str]], now: datetime) -> None:
@@ -521,7 +531,8 @@ def rank_key(item: Dict[str, Any], keywords: List[str]) -> Tuple[int, int, float
         tier = 0
     haystack = f"{item['title']} {item['snippet']}".lower()
     kw_hits = sum(1 for kw in keywords if kw in haystack)
-    dt = parse_dt(item.get("published_at"))
+    via = item.get("discovered_via", [])
+    dt = parse_dt(max((ref["date"] for ref in via if ref.get("date")), default=item.get("published_at")))
     ts = dt.timestamp() if dt else 0.0
     score_bonus = float(item.get("score") or 0) * 10.0
     return (tier, kw_hits, ts + score_bonus)
@@ -532,19 +543,27 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Fetch and deduplicate tech radar sources.")
     parser.add_argument("--mode", choices=("daily", "weekly"), default="daily")
     parser.add_argument("--hours", type=int, default=None)
-    parser.add_argument("--max-items", type=int, default=None)
+    parser.add_argument("--max-items", type=int, help="Optional manual limit after deduplication")
     parser.add_argument("--sources", type=Path, default=repo_root / "radar" / "sources.json")
     parser.add_argument("--state-dir", type=Path, default=repo_root / ".radar-state")
     parser.add_argument("--dry-run", action="store_true", help="Do not update seen.json")
     args = parser.parse_args()
 
     hours = args.hours if args.hours is not None else (36 if args.mode == "daily" else 168)
-    max_items = args.max_items if args.max_items is not None else (45 if args.mode == "daily" else 65)
+    if args.max_items is not None and args.max_items < 0:
+        parser.error("--max-items must be non-negative")
 
     try:
         cfg = json.loads(args.sources.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         print(json.dumps({"error": f"Failed to read sources config: {exc}"}))
+        return 1
+
+    seen_path = args.state_dir / "seen.json"
+    try:
+        seen = load_seen(seen_path)
+    except (OSError, ValueError):
+        print(json.dumps({"error": "Radar history unavailable. Check seen.json before retrying."}))
         return 1
 
     now = datetime.now(timezone.utc)
@@ -558,6 +577,9 @@ def main() -> int:
         if feed.get("enabled", True) is False:
             continue
         tasks.append((feed["id"], parse_feed, (feed, cutoff)))
+    if (cfg.get("hugging_face") or {}).get("enabled"):
+        for source_id, url in hf_urls(now, cutoff):
+            tasks.append((source_id, fetch_hugging_face, (url, source_id == "hf_models", cutoff, now)))
     if (cfg.get("antigravity_changelog") or {}).get("enabled"):
         tasks.append(("antigravity_changelog", parse_antigravity_changelog, (cfg["antigravity_changelog"], cutoff)))
     if (cfg.get("hacker_news") or {}).get("enabled"):
@@ -586,31 +608,53 @@ def main() -> int:
             except Exception as exc:
                 errors.append({"source": src_id, "error": str(exc)})
 
-    seen_path = args.state_dir / "seen.json"
-    seen = load_seen(seen_path)
     mode_seen = seen[args.mode]
+    # Older installs recorded literal post, version and PDF URLs. Match those
+    # aliases in memory without rewriting history or changing its timestamps.
+    seen_keys = set(mode_seen)
+    for old_url in mode_seen:
+        try:
+            seen_keys.add(normalize_url(old_url))
+        except ValueError:
+            continue
 
     exclude_keywords = [str(k).lower() for k in cfg.get("exclude_keywords", []) if str(k).strip()]
     fresh_items: List[Dict[str, Any]] = []
-    batch_urls = set()
+    batch_urls = {}
     now_iso = now.isoformat()
 
-    for item in fetched:
+    # Completion order is arbitrary. Prefer direct articles to later mentions and
+    # keep the references, even when both services found the same work.
+    for item in sorted(fetched, key=source_order):
         if item.get("source_id") != "antigravity_changelog" and exclude_keywords:
             haystack = f"{item.get('title', '')} {item.get('snippet', '')}".lower()
             if any(kw in haystack for kw in exclude_keywords):
                 continue
-        norm = normalize_url(item.get("url") or "")
-        if not norm or norm in mode_seen or norm in batch_urls:
+        try:
+            distinguish_discussion(item)
+            norm = normalize_url(item.get("url") or "")
+        except ValueError:
+            errors.append({"source": item["source_id"], "error": "Invalid article URL"})
             continue
-        batch_urls.add(norm)
+        if not norm or norm in seen_keys:
+            continue
+        if norm in batch_urls:
+            first = batch_urls[norm]
+            for discovery in item.get("discovered_via", []):
+                if discovery not in first.setdefault("discovered_via", []):
+                    first["discovered_via"].append(discovery)
+            continue
+        batch_urls[norm] = item
         item["normalized_url"] = norm
         fresh_items.append(item)
 
     keywords = [str(k).lower() for k in cfg.get("keywords_boost", [])]
     fresh_items.sort(key=lambda it: rank_key(it, keywords), reverse=True)
-    selected = fresh_items[:max_items]
+    selected = fresh_items[:args.max_items]
+    screened_out = Counter(reason for item in selected if (reason := screen_reason(item, cutoff)))
+    analysis_count = len(selected) - sum(screened_out.values())
 
+    # A standalone fetch consumes all returned rows. The digest collects in dry-run mode.
     if not args.dry_run and selected:
         for it in selected:
             mode_seen[it["normalized_url"]] = now_iso
@@ -622,6 +666,9 @@ def main() -> int:
         "window_hours": hours,
         "total_fetched": len(fetched),
         "new_count": len(selected),
+        "screened_out": screened_out,
+        "analysis_count": analysis_count,
+        "analysis_batches": (analysis_count + BATCH_SIZE - 1) // BATCH_SIZE,
         "errors": errors,
         "items": selected,
     }

@@ -1,33 +1,28 @@
 #!/usr/bin/env python3
-"""Personal Telegram Hype-Check Bot daemon.
-Long-polls Telegram Bot API, downloads shared Reels/TikTok/Shorts via yt-dlp
-(or receives forwarded .mp4 files directly), and dispatches a Gemini 4 Neon
-fact-check turn via agentapi that replies back to Telegram.
-"""
+"""Receive a Telegram request, verify a local draft and deliver a checkpointed reply."""
 
 import argparse
 import json
 from pathlib import Path
 import re
-import shutil
 import ssl
 import subprocess
 import sys
 import time
+import tempfile
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 import urllib.request
 
-from importlib.machinery import SourceFileLoader
+from radar_delivery import TG_REPLY_MOD, ask_agent, deliver, find_agentapi, find_bin, save_json
+from radar_editor import format_fact_check, profile
+from radar_evidence import question_parts, reviewer
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-TG_REPLY_MOD = SourceFileLoader("tg_reply", str(REPO_ROOT / "scripts" / "tg-reply.py")).load_module()
-
 CONFIG_DIR = Path.home() / ".config" / "vibecode-radar"
 ENV_FILE = CONFIG_DIR / "telegram.env"
 OFFSET_FILE = CONFIG_DIR / "offset.json"
 YTDLP_FALLBACK = Path.home() / ".local" / "bin" / "yt-dlp"
-AGENTAPI_FALLBACK = Path.home() / ".gemini" / "antigravity" / "bin" / "agentapi"
 MODEL_ID = "gemini-4-neon-high"
 
 VIDEO_DOMAINS = (
@@ -81,15 +76,6 @@ def is_authorized_message(msg: Dict[str, Any], allowed_user_id: int) -> bool:
         return False
 
 
-def find_bin(name: str, fallback: Path) -> Optional[str]:
-    found = shutil.which(name)
-    if found:
-        return found
-    if fallback.is_file():
-        return str(fallback)
-    return None
-
-
 def tg_get_updates(token: str, offset: Optional[int]) -> List[Dict[str, Any]]:
     ctx = ssl.create_default_context()
     q = "timeout=25" + (f"&offset={offset}" if offset is not None else "")
@@ -122,30 +108,24 @@ def tg_download_file(token: str, file_id: str, dest_base: Path) -> Tuple[Optiona
 
 
 def load_offset() -> Optional[int]:
-    if not OFFSET_FILE.is_file():
-        return None
     try:
         data = json.loads(OFFSET_FILE.read_text(encoding="utf-8"))
-        val = data.get("offset")
-        return int(val) if val is not None else None
-    except (OSError, ValueError, TypeError):
+    except FileNotFoundError:
         return None
+    if not isinstance(data, dict) or type(data.get("offset")) is not int or data["offset"] < 0:
+        raise ValueError("Invalid Telegram offset")
+    return data["offset"]
 
 
 def save_offset(offset: int) -> None:
-    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-    tmp = OFFSET_FILE.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps({"offset": offset}), encoding="utf-8")
-    tmp.replace(OFFSET_FILE)
+    save_json(OFFSET_FILE, {"offset": offset})
 
 
-def download_video_url(url: str, msg_id: int) -> Tuple[Optional[Path], str]:
+def download_video_url(url: str, directory: Path) -> Tuple[Optional[Path], str]:
     ytdlp = find_bin("yt-dlp", YTDLP_FALLBACK)
     if not ytdlp:
         return None, "yt-dlp не установлен в ~/.local/bin/yt-dlp."
-    for old in Path("/tmp").glob(f"tg_hype_{msg_id}.*"):
-        old.unlink(missing_ok=True)
-    out_tpl = f"/tmp/tg_hype_{msg_id}.%(ext)s"
+    out_tpl = str(directory / "media.%(ext)s")
     cmd = [
         ytdlp,
         "--no-playlist",
@@ -163,108 +143,97 @@ def download_video_url(url: str, msg_id: int) -> Tuple[Optional[Path], str]:
         return None, "Таймаут скачивания видео (65с)."
     if res.returncode != 0:
         return None, (res.stderr or res.stdout or "yt-dlp failed").strip()
-    matches = sorted(Path("/tmp").glob(f"tg_hype_{msg_id}.*"))
+    matches = sorted(p for p in directory.glob("media.*") if p.is_file() and p.suffix != ".part")
     return (matches[0], "") if matches else (None, "Файл после скачивания не найден.")
 
 
 def build_agent_prompt(msg_id: int, text: str, local_media: Optional[Path]) -> str:
-    reply_file = f"/tmp/tg_hype_{msg_id}_reply.txt"
-    media_block = (
-        f"- Локальный скачанный медиафайл: `{local_media}` — сначала открой и посмотри/прослушай его через `read_file`."
-        if local_media
-        else "- Локального медиафайла нет; опирайся на текст/URL ниже и проверь первоисточники."
-    )
+    media = (f"Открой и посмотри/прослушай файл {local_media} через read_file. "
+             "Если содержимое недоступно, верни только MEDIA_UNAVAILABLE."
+             if local_media else "Проверяй только переданный текст и доступные первоисточники.")
+    instructions = (REPO_ROOT / "radar" / "hype-check.md").read_text(encoding="utf-8")
     return (
-        f"Запрос с телефона из Telegram (message_id={msg_id}).\n"
-        f"1. Прочитай и строго следуй инструкции `{REPO_ROOT}/radar/hype-check.md` "
-        f"и профилю `{REPO_ROOT}/radar/profile.md`.\n"
-        f"2. Входные данные:\n"
-        f"- Текст/ссылка: {text or '(без текста)'}\n"
-        f"{media_block}\n"
-        f"3. Проверь заявления ролика вживую (GitHub API через `gh api`, официальные доки, web search) и сверь с `{REPO_ROOT}/plugins/vibecode-harness`.\n"
-        f"4. Сформируй короткий, честный ответ на русском (до ~2200 символов, чистый текст без лишней Markdown-разметки, с прямыми URL первоисточников):\n"
-        f"   - Фактчекинг: ✅ Правда / ⚠️ Полуправда / ❌ Хайп — что реально за этим стоит\n"
-        f"   - Вердикт под тебя: 🟢 Внедрить / 🟡 На заметку / 🔴 Пропустить\n"
-        f"   - Зачем / Что даст: конкретная польза (или почему пропустить) + 1 следующий шаг, если 🟢.\n"
-        f"5. Сохрани готовый текст ответа в `{reply_file}` и отправь его пользователю командой:\n"
-        f"   `python3 {REPO_ROOT}/scripts/tg-reply.py --reply-to {msg_id} --file {reply_file}`\n"
-        f"6. После успешной отправки удали временные файлы: `rm -f /tmp/tg_hype_{msg_id}*`."
+        f"Запрос на проверку №{msg_id}.\n{profile()}\n{instructions}\n{media}\n"
+        f"Части запроса в JSON: {json.dumps(question_parts(text), ensure_ascii=False)}\n"
+        f"Входные данные в JSON: {json.dumps(text, ensure_ascii=False)}"
     )
+
+
+def media_id(msg):
+    for key in ("video", "video_note"):
+        if msg.get(key):
+            return msg[key].get("file_id")
+    doc = msg.get("document") or {}
+    if (doc.get("mime_type") or "").lower().startswith(("video/", "image/")):
+        return doc.get("file_id")
+    if msg.get("photo"):
+        return msg["photo"][-1].get("file_id")
+    return None
+
+
+def analyze(token, msg_id, text, file_id):
+    agent = find_agentapi(find_bin)
+    if not agent:
+        return "⚠️ Сервис проверки недоступен. Проверь запуск Antigravity на devbox."
+    with tempfile.TemporaryDirectory(prefix="tg_hype_") as folder:
+        directory = Path(folder)
+        media = None
+        if file_id:
+            media, reason = tg_download_file(token, file_id, directory / "media")
+            if media is None:
+                return "⚠️ Не удалось получить файл. Пришли видео до 20 МБ или скриншоты."
+        else:
+            video_url = next((url for url in extract_urls(text) if is_video_platform_url(url)), None)
+            if video_url:
+                media, reason = download_video_url(video_url, directory)
+                if media is None:
+                    why = ("Платформа ограничила доступ к ролику." if is_auth_block_error(reason)
+                           else "Не удалось загрузить ролик.")
+                    return f"⚠️ {why} Пришли видео файлом .mp4 или скриншотами."
+        raw = ask_agent(directory, agent, MODEL_ID, f"TG Hype {msg_id}",
+                        build_agent_prompt(msg_id, text, media))
+        def shorten(prompt):
+            folder = directory / "short"
+            folder.mkdir(mode=0o700)
+            return ask_agent(folder, agent, MODEL_ID, f"TG Hype {msg_id} · кратко", prompt)
+
+        return format_fact_check(raw, revise=shorten, question=text,
+                                 review=reviewer(agent, MODEL_ID, f"TG Hype {msg_id}", media))
+
+
+def reply_path(msg):
+    # Telegram message IDs are unique only inside their chat.
+    source = int((msg.get("chat") or msg["from"])["id"])
+    return CONFIG_DIR / f"reply-{source}-{int(msg['message_id'])}.json"
 
 
 def process_message(token: str, chat_id: int, msg: Dict[str, Any]) -> None:
     msg_id = int(msg["message_id"])
-    text = (msg.get("text") or msg.get("caption") or "").strip()
-    if text.startswith("/start"):
-        TG_REPLY_MOD.send_telegram_message(
-            token,
-            chat_id,
-            "Готов! Кидай ссылку из Instagram / TikTok / YouTube Shorts или сам файл .mp4.",
-            reply_to=msg_id,
-        )
-        return
-
-    local_media: Optional[Path] = None
-    dest_base = Path(f"/tmp/tg_hype_{msg_id}")
-
-    # 1. Check direct uploaded video / video_note / document / photo
-    file_id = None
-    if msg.get("video"):
-        file_id = msg["video"].get("file_id")
-    elif msg.get("video_note"):
-        file_id = msg["video_note"].get("file_id")
-    elif msg.get("document"):
-        mime = (msg["document"].get("mime_type") or "").lower()
-        if mime.startswith(("video/", "image/")):
-            file_id = msg["document"].get("file_id")
-    elif msg.get("photo"):
-        file_id = msg["photo"][-1].get("file_id")
-
-    if file_id:
-        TG_REPLY_MOD.send_telegram_message(token, chat_id, "⏳ Принял файл, передаю на проверку…", reply_to=msg_id)
-        local_media, dl_err = tg_download_file(token, file_id, dest_base)
-        if dl_err:
-            TG_REPLY_MOD.send_telegram_message(token, chat_id, f"⚠️ Не смог скачать файл из Telegram: {dl_err}", reply_to=msg_id)
-            return
+    path = reply_path(msg)
+    if path.exists():
+        pending = json.loads(path.read_text(encoding="utf-8"))
     else:
-        urls = extract_urls(text)
-        video_url = next((u for u in urls if is_video_platform_url(u)), None)
-        if video_url:
-            TG_REPLY_MOD.send_telegram_message(token, chat_id, "⏳ Принял ссылку, скачиваю и проверяю…", reply_to=msg_id)
-            local_media, yt_err = download_video_url(video_url, msg_id)
-            if local_media is None:
-                if is_auth_block_error(yt_err):
-                    TG_REPLY_MOD.send_telegram_message(
-                        token,
-                        chat_id,
-                        "⚠️ Платформа закрыла ролик логином/ограничением — я не обхожу логины. "
-                        "Сохрани видео на телефон и скинь сюда файлом .mp4 (или скрином), сразу разберу!",
-                        reply_to=msg_id,
-                    )
-                    return
-                # Non-auth yt-dlp failure: fall back to checking URL text/title if possible
-        elif text:
-            TG_REPLY_MOD.send_telegram_message(token, chat_id, "⏳ Проверяю первоисточники…", reply_to=msg_id)
+        text = (msg.get("text") or msg.get("caption") or "").strip()
+        if text.startswith("/start"):
+            answer = ("Пришли ссылку, текст, видео или скриншот. Отдельно проверю обещания и "
+                      "объясню, где это пригодится. Можно добавить задачу, например "
+                      "«Поможет быстрее сверять накладные?»")
         else:
-            return
+            file_id = media_id(msg)
+            if not (text or file_id):
+                return
+            TG_REPLY_MOD.send_telegram_message(
+                token, chat_id, "⏳ Принял, проверяю…", reply_to=msg_id
+            )
+            try:
+                answer = analyze(token, msg_id, text, file_id)
+            except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+                print(f"Analysis failed: {type(exc).__name__}", file=sys.stderr, flush=True)
+                answer = "⚠️ Не удалось завершить проверку. Пришли запрос ещё раз чуть позже."
+        pending = {"chat_id": chat_id, "chunks": TG_REPLY_MOD.split_chunks(answer), "sent": 0}
+        save_json(path, pending)
 
-    agentapi_bin = find_bin("agentapi", AGENTAPI_FALLBACK)
-    if not agentapi_bin:
-        TG_REPLY_MOD.send_telegram_message(token, chat_id, "⚠️ Не найден бинарник agentapi на Mac.", reply_to=msg_id)
-        return
-
-    prompt = build_agent_prompt(msg_id, text, local_media)
-    title_hint = (text[:45] + "…") if len(text) > 45 else (text or "Видео из Telegram")
-    res = subprocess.run(
-        [agentapi_bin, "new-conversation", f"--model={MODEL_ID}", f"--title=TG Hype: {title_hint}", "--", prompt],
-        capture_output=True,
-        text=True,
-        timeout=30,
-        check=False,
-    )
-    if res.returncode != 0:
-        err_msg = (res.stderr or res.stdout or f"exit {res.returncode}").strip()[:300]
-        TG_REPLY_MOD.send_telegram_message(token, chat_id, f"⚠️ Не удалось запустить агента: {err_msg}", reply_to=msg_id)
+    deliver(pending, lambda: save_json(path, pending), token, chat_id, reply_to=msg_id)
 
 
 def run_self_test() -> int:
@@ -307,23 +276,25 @@ def main() -> int:
         warned_missing = False
         allowed_id = int(allowed_raw)
         chat_id = int(chat_raw)
-        offset = load_offset()
         try:
+            # Only a genuinely new installation can poll without an offset.
+            offset = load_offset()
             updates = tg_get_updates(token, offset)
             for upd in updates:
                 next_offset = int(upd["update_id"]) + 1
-                save_offset(next_offset)
+                if offset is not None and next_offset <= offset:
+                    continue
                 msg = upd.get("message")
-                if not msg:
-                    continue
-                if not is_authorized_message(msg, allowed_id):
-                    continue
-                try:
+                allowed = msg and is_authorized_message(msg, allowed_id)
+                if allowed:
                     process_message(token, chat_id, msg)
-                except Exception as exc:
-                    print(f"Error handling message {msg.get('message_id')}: {exc}", file=sys.stderr, flush=True)
+                # A failed reply stops this batch. The next poll starts at that same update.
+                save_offset(next_offset)
+                offset = next_offset
+                if allowed:
+                    reply_path(msg).unlink(missing_ok=True)
         except Exception as exc:
-            print(f"Polling error: {exc}", file=sys.stderr, flush=True)
+            print(f"Polling or delivery failed: {type(exc).__name__}", file=sys.stderr, flush=True)
             time.sleep(5)
 
 
