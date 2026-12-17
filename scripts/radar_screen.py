@@ -1,5 +1,6 @@
 """Local triage for digest candidates. Keep the raw feed and never decide publication."""
 
+from datetime import date
 import re
 
 from radar_sources import publication_time
@@ -10,7 +11,7 @@ CHANGE = re.compile(
     r"\b(?:releas\w*|launch\w*|ship(?:s|ped|ping)?|updat\w*|upgrad\w*|revis\w*|patch\w*|"
     r"fix(?:ed|es)?|added|introduc\w*|deprecat\w*|break(?:s|ing)?|rolled out|rollout|"
     r"now|today|yesterday|withdr\w+|retract\w+|published|corrected|отозв\w*|опубликов\w*|"
-    r"new (?:version|feature|release|results?|data|model)|v\d+(?:\.\d+)+|"
+    r"new (?:version|feature|release|results?|data|model)|is out|(?:v|version\s+)\d+(?:\.\d+)+|"
     r"релиз\w*|выш\w*|обнов\w*|запущ\w*|исправ\w*|добав\w*|новая версия)\b", re.I)
 RISK = re.compile(
     r"\b(?:bug\w*|risk\w*|incidents?|fail\w*|wrong|loss|lost|leaks?|errors?|crash\w*|"
@@ -50,6 +51,15 @@ def screen_reason(item, start):
     published = publication_time(stamp)
     if published is not None and published < start:
         text = f"{item.get('title', '')} {snippet}"
-        if not CHANGE.search(text) and not RISK.search(text):
-            return "old_discovery"
+        if CHANGE.search(text) or RISK.search(text):
+            return None
+        # A dated notice can be newer than the project. Its date only triggers
+        # analysis. The editor still needs a source for the event and its date.
+        for day in re.findall(r"(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)", text):
+            try:
+                if date.fromisoformat(day) >= start.date():
+                    return None
+            except ValueError:
+                continue
+        return "old_discovery"
     return None
