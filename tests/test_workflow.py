@@ -206,7 +206,10 @@ class WorkflowTests(ProjectFixture):
             route = self.check(*args, *extra)["workflow"]
             self.assertEqual(route["team"]["parallel"], expected, extra)
             self.assertEqual(route["team"]["owner"], "lead")
-            self.assertIn("explicit-permission", route["team"]["requires"])
+            requirements = route["team"]["requires"]
+            if "assigned-task" not in requirements or "explicit-permission" in requirements:
+                self.fail("delegation-scope")
+            self.assertIn("lead-integration-and-checks", requirements)
             self.assertFalse(route["delegated"])
         (self.src / "b.py").symlink_to(self.src / "a.py")
         route = self.check(*args, "--part", "src/a.py", "--part", "src/b.py")["workflow"]

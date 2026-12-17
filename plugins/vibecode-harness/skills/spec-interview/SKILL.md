@@ -21,7 +21,7 @@ Example — “Two clients request the last seat. The first reservation succeeds
 
 For a significant behaviour change, keep the original goal, confirmed decisions and open assumptions distinct from the draft. State the rule in product language before deriving expectations from the code. Give a success and its nearest failure for each affected entry. Include what must hold after a sequence of actions and identify the same request on retry.
 
-Use the [pre-code review](../plan-tdd/references/behavior.md#проверка-постановки) to look for a dropped decision, a contradiction and a concrete implementation that could pass the proposed tests while breaking the goal. Seek an independent reviewer for consequential choices only within explicit authorization. Otherwise label the pass as self-review. Record any correction and the check that will protect it. Escalate unresolved product choices to the owner.
+Use the [pre-code review](../plan-tdd/references/behavior.md#проверка-постановки) to look for a dropped decision, a contradiction and a concrete implementation that could pass the proposed tests while breaking the goal. For consequential choices within an assigned task the lead calls an independent reviewer under the [standing instruction](../../rules/AGENTS.md#9-соблюдай-границы-поручения) without asking again. If blocked, label self-review and leave required review pending. Record any correction and the check that will protect it. Escalate unresolved product choices to the owner.
 
 ## Hand off one short specification
 

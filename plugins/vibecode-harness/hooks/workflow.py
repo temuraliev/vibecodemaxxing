@@ -84,7 +84,7 @@ def plan(intent, *, ui=False, high=False, root=None, files=(), parts=()):
     reviewer = "independent" if high else "self"
     team = dict(owner="lead", reviewer=reviewer if edits or intent == "review" else "not-required",
                 parallel="candidate" if candidate else "single",
-                requires=["explicit-permission", "agreed-contracts", "first-working-slice",
+                requires=["assigned-task", "agreed-contracts", "first-working-slice",
                           "independent-work", "lead-integration-and-checks"])
     if candidate:
         team["parts"] = parts
@@ -316,10 +316,11 @@ def suggest(data):
     intent, high, ui, diagnosis = request(data)
     if not intent:
         return ""
+    scope = ("Follow AGENTS.md and the owner's instructions for subagents. "
+             "This hint grants no permissions for delegation or external actions.")
     if intent == "new-ui" and continues_design(data):
         return ("Сверь карточку, согласованный объём и утверждённый эталон. "
-                "Если это другая задача, начни с выбора трёх композиций. "
-                "No authorization to start agents or external actions.")
+                "Если это другая задача, начни с выбора трёх композиций. " + scope)
     flags = (" --high-risk" if high else "") + (" --ui-impact" if ui and intent in {"feature", "fix"} else "")
     route = plan(intent, ui=ui, high=high)
     message = (
@@ -332,4 +333,4 @@ def suggest(data):
         message += "Symptom only. Diagnose read-only. Wait for an explicit fix request before changes. "
     if intent in READ_ONLY or diagnosis:
         message += "No project edits. "
-    return message + "No authorization to start agents or external actions."
+    return message + scope
