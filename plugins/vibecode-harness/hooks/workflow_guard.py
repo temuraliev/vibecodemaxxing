@@ -163,9 +163,11 @@ def client_command(command, actor):
     if not isinstance(command, str):
         return False
     script = literal_script(TOOLS / "agency.py")
+    if re.fullmatch(rf"python3 -IB {script} board(?: --session {actor})? --html", command):
+        return True
     pattern = (rf"python3 -IB {script} "
                r"(?:start|status|propose|technical|operator|measure|note|context|recover|follow-up|promise|settle"
-               r"|workflow|reserve|dispatch|continue-run|result|resolve|board|assist|expense)"
+               r"|workflow|reserve|dispatch|continue-run|result|resolve|board|assist|expense|reconcile|check-now)"
                rf"(?: --session {actor})?(?: --revision [0-9]+)?(?: --data '[^'\r\n\x00]+')?")
     return bool(re.fullmatch(pattern, command))
 

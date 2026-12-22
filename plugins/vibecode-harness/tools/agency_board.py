@@ -10,6 +10,8 @@ import operations
 from scenarios import fields
 from specialist_brief import ROLES
 
+UNBILLED = ("continued", "resolved", "withdrawn")
+
 
 def expense(case, args, label):
     category = args["category"]
@@ -24,7 +26,7 @@ def expense(case, args, label):
                 or type(amount) is int and 0 <= amount < 2**53)
     if category == "model":
         request = args["request"]
-        require(any(row["request"] == request and row["status"] not in ("continued", "resolved")
+        require(any(row["request"] == request and row["status"] not in UNBILLED
                     and "usd_micros" not in row for row in case["attempts"]))
         require(not any(k != key and row.get("request") == request for k, row in charges.items()))
     charges[key] = args
@@ -66,7 +68,7 @@ def cost(cases):
         bills.extend(x for x in charges if x["category"] != "model")
         lookup = {x["request"]: x for x in charges if x["category"] == "model"}
         for row in case["attempts"]:
-            if row["status"] not in ("resolved", "continued", "withdrawn"):
+            if row["status"] not in UNBILLED:
                 calls.append(lookup.get(row["request"], row))
     return dict(usd_micros=known(x.get("usd_micros") for x in bills + calls),
                 tokens=known(x.get("tokens") for x in calls), attempts=len(calls),

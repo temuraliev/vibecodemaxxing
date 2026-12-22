@@ -66,7 +66,7 @@ function add(parent,tag,text,cls){
 }
 const stages={discovery:"Уточнение",approval:"План на согласовании",build:"В работе",ready:"Решение о пилоте",pilot:"Пилот",measurement:"Замер",assessed:"Решение об итоге",closed:"Завершено",cancelled:"Отменено"};
 const reasons={owner:"Ждёт тебя",candidate:"Сборка готова к проверке",reconcile:"Сверить запуск",uncertain:"Неизвестен результат запуска",budget:"Лимит исчерпан",no_progress:"Две неудачные попытки",verify_inputs:"Сверить версию и данные",review_required:"Разобрать замечания QA",monitor_failed:"Повторная проверка не прошла",failed:"Разобрать сбой",replan:"Обновить план"};
-const roles={engineering:"Инженер",qa:"QA",design:"Дизайнер",lead:"Архитектор",search:"Поиск",debug:"Инженер",react:"Инженер",business:"Аналитик",review:"Ревьюер",ops:"Эксплуатация"};
+const roles={engineering:"Инженер",qa:"QA",design:"Дизайнер",architect:"Архитектор",lead:"Архитектор",search:"Поиск",debug:"Инженер",react:"Инженер",business:"Аналитик",review:"Ревьюер",ops:"Эксплуатация"};
 const states={active:"в работе",waiting:"ожидает",done:"готово",open:"в очереди",failed:"ошибка",budget:"лимит",no_progress:"остановлено"};
 const money=v=>v==null?"Нет данных":v===0?"$0":v<10000?"< $0,01":"$"+(v/1e6).toLocaleString("ru-RU",{maximumFractionDigits:2});
 const span=s=>s%60===0?s/60+" мин":s+" с";
@@ -117,7 +117,7 @@ function display(row,i,focus){
   if(row.attention==="owner")add(details,"p","Открой согласование в рабочем чате проекта.");
   const list=add(details,"ul");
   for(const t of row.tasks)add(list,"li",t.id+" · "+(roles[t.role]||t.role)+" · "+(states[t.state]||t.state)+" · "+t.used+"/"+t.limit);
-  for(const obligation of row.obligations||[])add(details,"p",date(obligation.due)+" · "+obligation.next+" · "+obligation.owner);
+  for(const obligation of row.obligations||[])add(details,"p",date(obligation.due)+" · "+obligation.next+" · "+(roles[obligation.owner]||obligation.owner));
   add(details,"p","Запусков по проекту — "+row.cost.attempts+". Токены по отчётам — "+fmt(row.cost.tokens)+".");
   if(row.cost.missing_tokens)add(details,"p","Без данных о токенах — "+row.cost.missing_tokens+".");
   if(row.current_cost)add(details,"p","Учтено за это внедрение — "+money(row.current_cost.usd_micros)+". Решений владельца по проекту — "+row.interventions+".");

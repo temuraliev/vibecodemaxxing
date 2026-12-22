@@ -94,10 +94,15 @@ def prepare(root, folder, base, job):
 
 def commit_changes(folder, paths, before):
     require(git(folder, "rev-parse", "HEAD") == before)
+    tracked = set(git(folder, "ls-files", "-z", "--", *paths).split("\0"))
+    stage = []
     for name in paths:
         path = folder / name
         require(path.resolve() == path and (not path.exists() or path.is_file()))
-    git(folder, "add", "--all", "--", *paths)
+        if path.exists() or name in tracked:
+            stage.append(name)
+    if stage:
+        git(folder, "add", "--all", "--", *stage)
     changed = git(folder, "diff", "--cached", "--no-renames", "--name-only", "-z", before).split("\0")
     require(changed[:-1] and set(changed[:-1]) <= set(paths))
     git(folder, "commit", "-qm", "Agency step")

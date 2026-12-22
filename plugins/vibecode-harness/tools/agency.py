@@ -152,8 +152,9 @@ def propose(data, case, plan):
     advance(case, "approval")
 
 
-def technical(root, case, args):
+def technical(root, data, case, args):
     plan = case["plan"]
+    agency_context.check_memory(data, plan)
     require(case["stage"] == "build" and not case["pending"]
             and all(s["id"] in case["completed"] for s in plan["steps"]))
     fields(args, "evidence")
@@ -334,6 +335,15 @@ def add_note(data, case, args):
         old = notes[replaces - 1]
         require(not old.get("replaced_by") and old["kind"] == args["kind"])
         old["replaced_by"] = key
+        refs = case.get("plan", {}).get("memory", {})
+        if any(replaces in ids for ids in refs.values()):
+            if case["stage"] == "approval":
+                advance(case, "discovery")
+            elif case["stage"] == "ready":
+                case.pop("technical")
+                advance(case, "build")
+            if case["stage"] == "build" and "automation" in case:
+                operations.block(case, "verify_inputs")
     notes.append(dict(id=key, at=now(), process=case["process"], kind=args["kind"],
                       text=line(args["text"]), source=line(args["source"])))
 
@@ -365,7 +375,7 @@ def change(root, data, case, command, args):
         fields(args, "id")
         operations.check_now(case, label(args["id"]))
     elif command == "technical":
-        technical(root, case, args)
+        technical(root, data, case, args)
     elif command == "operator":
         require(case["stage"] == "pilot")
         fields(args, "evidence")
@@ -408,7 +418,8 @@ def execute(root, actor, command, revision, args):
             return dict(reply="продолжи внедрение " + case["code"], authorizes_actions=False)
         if command == "context":
             require(case["actor"] == actor or case["stage"] in ("closed", "cancelled"))
-            return dict(context(data, args), summary=view(root, data, actor)["summary"])
+            pending = queue(root, case) if case["stage"] == "build" else {}
+            return dict(context(data, args), summary=agency_context.summary(case, pending))
         return view(root, data, actor)
     require(command == "start" or revision is not None, "Перечитай номер версии")
     delivery = None

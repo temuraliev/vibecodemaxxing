@@ -3,7 +3,7 @@ import subprocess
 import sys
 
 import test_agency_flow as flow
-from test_progress import ProgressFixture, ROOT
+from test_progress import ProgressFixture, ROOT, progress
 
 
 class Board(ProgressFixture):
@@ -15,6 +15,21 @@ class Board(ProgressFixture):
 
     def board(self):
         return self.agency("board", cwd=ROOT)["items"][0]
+
+    def test_control_commands_are_bound_to_actual_session(self):
+        for codex in (True, False):
+            self.client(codex)
+            self.open_case()
+            actor = progress.session(dict(hookEventName="PreInvocation", conversationId=self.chat), self.root)
+            session = "" if codex else " --session " + actor
+            for name in ("board", "check-now", "reconcile", "assist", "expense"):
+                base = f"python3 -IB {flow.CLI} {name}"
+                flags = " --html" if name == "board" else " --revision 2 --data '{}'"
+                self.assertFalse(self.bash(base + session + flags), name)
+                self.assertTrue(self.bash(base + " --session " + "1"*64 + flags))
+                self.assertTrue(self.bash(base + session + flags + " && touch other"))
+                if name != "board":
+                    self.assertTrue(self.bash(base + session + " --html"))
 
     def test_accounted_and_unknown_costs_are_separate(self):
         self.open_case()
@@ -41,6 +56,16 @@ class Board(ProgressFixture):
         self.assertEqual(item["cost"]["tokens"], 74)
         self.assertEqual(item["cost"]["unpriced"], 0)
         self.assertEqual(item["tasks"][0]["used"], 1)
+
+    def test_withdrawal_cannot_be_billed(self):
+        self.open_case()
+        self.approve(dict(flow.sample_plan(), steps=[dict(id="r", role="qa", task="check", accept="ok")]))
+        reserve = self.change("reserve", dict(id="r", client="codex"))
+        row, = reserve["queue"]["pending"]
+        self.ask(row["withdraw"])
+        self.change("expense", dict(id="bill", category="model", usd_micros=1000000, tokens=50,
+                                    request=row["request"]), error=True)
+        self.assertEqual(self.board()["cost"]["attempts"], 0)
 
     def test_html_report_escapes_hostile_data_and_has_no_demo_clients(self):
         self.open_case()
@@ -86,3 +111,5 @@ class Board(ProgressFixture):
         self.assertEqual(item["week"]["met"], 1)
         self.assertEqual(item["week"]["repeat"], 0)
         self.assertEqual(item["week"]["relay"], 1)
+        self.chat = "neighbour"
+        self.assertEqual(self.agency("context")["summary"]["stage"], "closed")

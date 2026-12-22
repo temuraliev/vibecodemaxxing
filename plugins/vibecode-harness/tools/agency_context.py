@@ -21,6 +21,12 @@ def material(data, plan, step):
     return dict(step, inputs=result)
 
 
+def check_memory(data, plan):
+    """Every dependency still matters after its own step has finished."""
+    for key in plan.get("memory", {}):
+        material(data, plan, {"id": key})
+
+
 def validate(data, case, plan):
     refs = plan.get("memory", {})
     require(isinstance(refs, dict) and refs.keys() <= {s["id"] for s in plan["steps"]})
@@ -39,9 +45,11 @@ def summary(case, queue):
                   goal=plan.get("scope"), action=case.get("follow_up", {}).get("next"), next=[], roles={},
                   done=len(case["completed"]), active=len(case["pending"]), failed=len(case["failures"]),
                   reconcile=bool(queue.get("reconcile")), total=len(plan.get("steps", [])))
-    if "automation" in case and case["stage"] == "build":
+    if "automation" in case:
         engine = case["automation"]
-        result.update(total=result["total"] + 1, automation=engine["state"], reason=engine.get("reason"))
+        result["total"] += 1
+        if case["stage"] == "build":
+            result.update(automation=engine["state"], reason=engine.get("reason"))
     if size(result) > 3200:
         result.update(action=None, goal=None, omitted=True)
     ready = set(queue.get("ready", []))

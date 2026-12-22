@@ -42,6 +42,7 @@ def validate(plan):
         require(key != FINAL and step.get("access") == "edit" and step["role"] in
                 ("engineering", "debug", "react") and step.get("dialogue", "architect") == "architect")
         require(isinstance(paths[key], list) and 1 <= len(paths[key]) <= 64)
+        require(agency_context.size(paths[key]) <= 4096)
         for name in paths[key]:
             require(isinstance(name, str) and len(name) <= 256
                     and all(re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]*", part) for part in name.split("/")))
@@ -75,6 +76,7 @@ def available(case):
 
 
 def block(case, reason):
+    case["automation"].pop("head", None)
     case["automation"].update(state="blocked", reason=reason)
     case["updated"] = now()
 
@@ -111,6 +113,7 @@ def reserve(data, case):
         block(case, "uncertain")
     if engine["state"] == "blocked":
         return []
+    agency_context.check_memory(data, case["plan"])
     if engine["state"] == "candidate":
         if not due(case):
             return []
@@ -139,6 +142,7 @@ def reserve(data, case):
                          exclude=case["plan"]["exclude"], quality=case["plan"]["quality"],
                          paths=case["plan"]["automation"]["paths"].get(key, []),
                          feedback=current.get("feedback"), version=current.get("head"), dependencies=deps))
+    require(all(agency_context.size(dict(job, version="0" * 64)) <= 16384 for job in jobs))
     for job in jobs:
         request = job["request"]
         case["pending"][job["id"]] = dict(request=request, thread="local", run=request,
@@ -167,6 +171,8 @@ def finish(case, job, outcome):
     entry = dict(outcome, id=key, role=role, request=job["request"], at=now(),
                  status="completed" if good else "failed")
     case["attempts"].append(entry)
+    if engine["state"] == "blocked":
+        return
     current = engine["steps"].setdefault(key, {})
     current.update(head=entry["evidence"], review=False)
     if not good:

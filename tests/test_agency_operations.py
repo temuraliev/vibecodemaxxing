@@ -153,6 +153,30 @@ class Operations(ProgressFixture):
         self.assertEqual(self.worker(), result)
         self.assertEqual(self.calls(), calls)
 
+    def test_allowed_names_include_optional_new_files(self):
+        self.paths["first"].append("src/optional.py")
+        self.approve(self.plan())
+        self.assertEqual(self.worker()["state"], "candidate")
+
+    def test_tracked_deletion_and_unused_new_file(self):
+        path = self.temp / "engineer"
+        path.write_text(path.read_text().replace('Path(row["paths"][0]).write_text(value)',
+                                                'Path(row["paths"][0]).write_text(value)\n    Path("src/remove").unlink()'))
+        self.adapters["engineer"] = hashlib.sha256(path.read_bytes()).hexdigest()
+        (self.src / "remove").write_text("obsolete")
+        self.commit()
+        self.paths["first"].extend(["src/remove", "src/optional.py"])
+        self.approve(self.plan())
+        result = self.worker()
+        self.assertEqual(result["state"], "candidate")
+        self.assertEqual(self.git("ls-tree", result["head"], "src/remove"), "")
+        self.assertTrue((self.src / "remove").exists())
+
+    def test_oversized_path_bundle_rejected_before_reserve(self):
+        self.paths["first"] = ["src/" + "a"*248 + str(i) for i in range(64)]
+        self.change("propose", self.plan(), error=True)
+        self.assertFalse((self.temp / "calls").exists())
+
     def test_parallel_disjoint_work_and_dependent_base(self):
         self.paths.update(second=["src/second"], dependent=["src/both"])
         self.approve(self.plan([step(), step("second"), step("dependent", ["first", "second"])]))
@@ -220,6 +244,13 @@ class Operations(ProgressFixture):
         self.approve(self.plan())
         self.assertEqual(self.worker("veto")["state"], "blocked")
         self.assertIsNone(self.case()["automation"].get("candidate"))
+
+    def test_summary_retains_integrator_after_build(self):
+        self.approve(self.plan())
+        self.assertEqual(self.worker()["state"], "candidate")
+        self.ask("отмени внедрение " + self.case()["code"])
+        summary = self.case()["summary"]
+        self.assertEqual((summary["done"], summary["total"]), (2, 2))
 
     def test_one_step_then_restart_and_event_checks(self):
         self.approve(self.plan(interval=60))
@@ -300,6 +331,48 @@ class Operations(ProgressFixture):
         self.worker("ok", "--once")
         self.change("note", dict(kind="fact", text="pcs", source="sample", replaces=1))
         self.assertEqual(self.worker()["state"], "blocked")
+
+    def test_completed_step_memory_is_checked_at_integration_and_after_candidate(self):
+        self.change("note", dict(kind="fact", text="kg", source="sample"))
+        for n in (1, 2):
+            self.approve(dict(self.plan(), memory={"first": [n]}))
+            self.worker("ok", "--once")
+            self.worker(None, "--once")
+            if n == 2:
+                self.assertEqual(self.worker()["state"], "candidate")
+            count = len(self.calls())
+            self.change("note", dict(kind="fact", text="pcs", source="sample", replaces=n))
+            self.assertEqual(self.case()["queue"]["ready"], [])
+            self.assertEqual(self.case()["automation"]["state"], "blocked")
+            self.assertEqual(self.worker()["state"], "blocked")
+            self.assertEqual(len(self.calls()), count)
+
+    def test_stale_manual_plan_blocks_technical_and_revokes_ready(self):
+        self.change("note", dict(kind="fact", text="kg", source="sample"))
+        for n in (1, 2):
+            plan = dict(flow.sample_plan(), memory={"a": [n]},
+                        steps=[dict(id="a", role="qa", task="Review", accept="OK")])
+            self.approve(plan)
+            job = self.change("reserve", dict(id="a", client="codex"))["delivery"]
+            link = dict(id="a", request=job["clientRequestId"], space="t3-demo", thread="t", run="run"+str(n))
+            self.change("dispatch", link)
+            self.change("result", dict(link, status="completed", summary="done", evidence="ok"))
+            if n == 2:
+                reply = self.change("technical", dict(evidence="observed"))["reply"]
+            self.change("note", dict(kind="fact", text="pcs", source="sample", replaces=n))
+            if n == 2:
+                self.ask(reply)
+            self.assertEqual(self.case()["stage"], "build")
+            self.change("technical", dict(evidence="observed"), error=True)
+
+    def test_other_session_can_resume_archived_project_context(self):
+        self.change("note", dict(kind="lesson", text="kg", source="sample"))
+        self.ask("отмени внедрение " + self.case()["code"])
+        self.env["CODEX_THREAD_ID"] = self.chat = "next"
+        data = self.agency("context")
+        self.assertEqual(data["summary"]["stage"], "cancelled")
+        self.assertEqual(data["notes"][0]["text"], "kg")
+        self.agency("status", error=True)
 
     def test_explicit_codex_bridge_uses_separate_sandboxes_and_accounts_usage(self):
         stub = self.temp / "codex-fixture"
