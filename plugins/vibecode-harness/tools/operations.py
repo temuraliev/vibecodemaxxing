@@ -23,7 +23,17 @@ def lease(root):
         yield
 
 
-def validate(plan):
+def brief(data, case, plan, step, role):
+    selected = agency_context.material(data, plan, step)
+    if role != "engineer":
+        selected.update(role="qa", access="read")
+    packet = dict(project=case["project"], topic=case["process"], goal=plan["scope"])
+    message = specialist_brief.brief(packet, selected, "codex")["message"]
+    require(len(message.encode()) <= 6144)
+    return message
+
+
+def validate(data, case, plan):
     config = plan["automation"]
     require(isinstance(config, dict) and set(config) == {"paths", "adapters", "interval"})
     require(not plan["new_ui"] and 1 <= len(plan["steps"]) <= 20)
@@ -36,6 +46,9 @@ def validate(plan):
     paths = config["paths"]
     require(isinstance(paths, dict) and set(paths) == {s["id"] for s in plan["steps"]})
     require(budget.limits(plan.get("resources", {}))["attempts"] >= 2)
+    # Validate generated reviewer assignments before the first billable attempt.
+    for step in [*plan["steps"], integration(plan)]:
+        brief(data, case, plan, step, "qa")
     seen = set()
     for step in plan["steps"]:
         key = step["id"]
@@ -57,10 +70,13 @@ def approval(case):
     return signature([case["approved"], case["created"], case["origin"], case["decisions"][-1]])
 
 
+def integration(plan):
+    return dict(id=FINAL, after=[s["id"] for s in plan["steps"]], role="qa",
+                task="Проверь собранную версию", accept=plan["quality"])
+
+
 def steps(case):
-    plan = case["plan"]["steps"]
-    return [*plan, dict(id=FINAL, after=[s["id"] for s in plan], role="qa",
-                        task="Проверь собранную версию", accept=case["plan"]["quality"])]
+    return [*case["plan"]["steps"], integration(case["plan"])]
 
 
 def available(case):
@@ -132,13 +148,9 @@ def reserve(data, case):
         role = "qa" if key == FINAL or current.get("review") else "engineer"
         if engine["state"] == "candidate":
             role = "monitor"
-        selected = agency_context.material(data, case["plan"], step)
-        packet = dict(project=case["project"], topic=case["process"], goal=case["plan"]["scope"])
-        if role != "engineer":
-            selected.update(role="qa", access="read")
-        brief = specialist_brief.brief(packet, selected, "codex")["message"]
+        message = brief(data, case, case["plan"], step, role)
         request = "local-" + secrets.token_hex(16)
-        jobs.append(dict(id=key, role=role, request=request, brief=brief, base=case["origin"]["head"],
+        jobs.append(dict(id=key, role=role, request=request, brief=message, base=case["origin"]["head"],
                          exclude=case["plan"]["exclude"], quality=case["plan"]["quality"],
                          paths=case["plan"]["automation"]["paths"].get(key, []),
                          feedback=current.get("feedback"), version=current.get("head"), dependencies=deps))

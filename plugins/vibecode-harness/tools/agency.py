@@ -139,7 +139,7 @@ def propose(data, case, plan):
                                       goal=plan["scope"], steps=plan["steps"]), "codex")
     agency_context.validate(data, case, plan)
     if "automation" in plan:
-        operations.validate(plan)
+        operations.validate(data, case, plan)
         case["automation"] = dict(steps={}, state="running", events=[])
     else:
         case.pop("automation", None)

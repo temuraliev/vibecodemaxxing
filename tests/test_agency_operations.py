@@ -177,6 +177,18 @@ class Operations(ProgressFixture):
         self.change("propose", self.plan(), error=True)
         self.assertFalse((self.temp / "calls").exists())
 
+    def test_implicit_qa_title_is_validated_before_work(self):
+        for size in (81, 80):
+            self.ask("отмени внедрение " + self.case()["code"])
+            self.agency("start", dict(project="demo", process="p"*size, space="t3-demo",
+                                      next="Review title", due="2026-10-10", owner="lead"))
+            if size > 80:
+                self.change("propose", self.plan(), error=True)
+                self.assertFalse((self.temp / "calls").exists())
+            else:
+                self.approve(self.plan())
+                self.assertEqual(self.worker()["state"], "candidate")
+
     def test_parallel_disjoint_work_and_dependent_base(self):
         self.paths.update(second=["src/second"], dependent=["src/both"])
         self.approve(self.plan([step(), step("second"), step("dependent", ["first", "second"])]))
