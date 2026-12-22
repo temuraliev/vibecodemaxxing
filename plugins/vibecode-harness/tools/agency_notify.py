@@ -33,7 +33,8 @@ def call(program, action, thread, *args, message=None):
 
 def look(program, thread, space, key):
     """T3 takes a message as the answer to an open question, so look right before sending."""
-    data = call(program, "show", thread, "--messages", "20")
+    # A coordinator at work writes dozens of replies, the mark of a sent message must stay in sight.
+    data = call(program, "show", thread, "--messages", "100")
     row = data["thread"]
     require(row["threadId"] == thread and row["projectId"] == space and row["archived"] is False)
     if any(key in item["text"] for item in data["messages"]):

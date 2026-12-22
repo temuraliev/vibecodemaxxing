@@ -99,8 +99,12 @@ def invoke(root, args, config, folder, kind, packet):
             if kind == "qa":
                 packet = dict(packet, changes=changes(folder, packet))
                 if packet["changes"] is None:
+                    # Smaller steps do not make a smaller build, so the advice differs.
+                    advice = ("Сборка больше 128 КиБ. Раздели оставшуюся работу на несколько планов"
+                              if packet["id"] == operations.FINAL else
+                              "Изменения шага больше 128 КиБ. Раздели шаг, чтобы проверяющий увидел их целиком")
                     return dict(decision="blocked", tokens=None, usd_micros=None, requested_effort=config["effort"],
-                                summary="Изменения больше 128 КиБ. Раздели шаг, чтобы проверяющий увидел их целиком")
+                                summary=advice)
             command = agency_claude.arguments(program, packet, config["effort"])
             payload = agency_claude.PROMPT.encode() + json.dumps(packet, ensure_ascii=False).encode()
             env = CHILD_ENV | agency_claude.ENV

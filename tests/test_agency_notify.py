@@ -1,11 +1,16 @@
 """One message to the coordinator per stop. T3 is a local stand-in, nothing is sent anywhere."""
+import argparse
 import json
+import os
 import subprocess
 import sys
 import time
 import unittest
+from unittest.mock import patch
 
 import test_agency_operations as operations
+import agency_notify
+import agency_worker
 
 THREAD = "mcp:coordinator-1"
 T3 = r'''#!/usr/bin/env python3
@@ -24,7 +29,8 @@ if args[1] == "show":
         print("look", file=log)
     if mode.get("down"):
         sys.exit("server is not running")
-    visible = [] if mode.get("hidden") else texts
+    visible = [] if mode.get("hidden") else texts + ["working"] * mode.get("later", 0)
+    visible = visible[-int(args[args.index("--messages") + 1]):]
     print(json.dumps(dict(error=None, thread=dict(
         threadId=args[2], projectId=mode.get("project", "t3-demo"), archived=mode.get("archived", False),
         pendingRequestCount=mode.get("asking", 0), status="running"),
@@ -142,6 +148,39 @@ class Notify(unittest.TestCase):
         self.chat()
         self.work("ok")
         self.assertEqual(len(self.sent()), 1)
+
+    def test_mark_is_found_behind_the_replies_of_a_busy_chat(self):
+        self.fixture.approve(self.fixture.plan())
+        self.chat(lost=1, later=60)
+        self.work("ok")
+        self.assertEqual(len(self.sent()), 1)
+
+    def test_restart_after_a_crash_reports_it_and_does_not_repeat_the_step(self):
+        self.fixture.approve(self.fixture.plan())
+        self.fixture.mode.write_text("orphan")
+        crashed = subprocess.run(self.command(), cwd=self.fixture.src, env=self.fixture.env, capture_output=True,
+                                 timeout=60)
+        self.assertEqual((crashed.returncode, self.sent()), (-9, []))
+        self.assertEqual(self.work("ok"), {"state": "blocked", "reason": "uncertain"})
+        message, = self.sent()
+        self.assertIn("uncertain", message)
+        self.assertEqual([kind for kind, *_ in self.fixture.calls()], ["engineer"])
+
+    def test_case_settled_during_the_look_receives_no_old_message(self):
+        self.fixture.approve(self.fixture.plan())
+        self.fixture.worker("crash")
+        case = self.fixture.case()
+        args = argparse.Namespace(approval=case["approval"], t3=str(self.t3), thread=THREAD)
+        journal, = (self.fixture.home / ".local/state/vibecode-harness/agency").glob("*.json")
+        actor = json.loads(journal.read_text())["cases"][-1]["actor"]
+
+        def look(*_):
+            self.fixture.change("reconcile", dict(request=self.fixture.calls()[0][2], evidence="checked-copy"))
+            return "open"
+
+        with patch.dict(os.environ, self.fixture.env), patch.object(agency_notify, "look", look):
+            self.assertIs(agency_worker.announce(self.fixture.root, actor, args), False)
+        self.assertEqual(self.sent(), [])
 
     def test_unconfirmed_messages_are_bounded_across_restarts(self):
         self.fixture.approve(self.fixture.plan())

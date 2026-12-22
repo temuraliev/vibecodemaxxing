@@ -34,7 +34,7 @@ seen = [json.loads(row) for row in log.read_text().splitlines()] if log.exists()
 turn = sum(row["id"] == key and row["role"] == role for row in seen)
 with log.open("a") as out:
     print(json.dumps(dict(id=key, role=role, args=args, job=job, prompt=prompt.rsplit("\n", 1)[0],
-                          env=sorted(os.environ), cwd=os.getcwd())), file=out)
+                          env=dict(os.environ), cwd=os.getcwd())), file=out)
 steps = modes.get(key + "/" + role, modes.get(role, "ok"))
 mode = steps if isinstance(steps, str) else steps[min(turn, len(steps) - 1)]
 
@@ -50,7 +50,7 @@ def finish(code=0, **extra):
 
 if role == "engineer":
     target = Path(job["paths"][0])
-    target.write_bytes({"refuse": b"partial", "huge": b"x" * 128 * 1024,
+    target.write_bytes({"refuse": b"partial", "huge": b"x" * 128 * 1024, "half": b"x" * 70 * 1024,
                         "legacy": "Итог\n".encode("cp1251")}.get(mode, b"good"))
     if mode == "refuse":
         (target.parent / "scratch").write_text("left behind")
@@ -140,6 +140,10 @@ class ClaudeRuntime(unittest.TestCase):
             self.assertEqual(schema["properties"]["summary"]["maxLength"], 400)
             self.assertFalse({"--model", "--bare", "--dangerously-skip-permissions"} & set(args))
             self.assertFalse({"HOME", "TEST_PRIVATE", "CODEX_THREAD_ID"} & set(call["env"]))
+            # Without this limit the client keeps retrying a refusal until the worker gives up on an unknown outcome.
+            self.assertEqual(call["env"]["CLAUDE_CODE_MAX_RETRIES"], "5")
+            self.assertEqual(call["env"]["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"], "1")
+            self.assertEqual(call["env"]["DISABLE_AUTOUPDATER"], "1")
             self.assertIn("/vibecode-harness:", call["job"]["brief"])
             self.assertIn(str(PLUGIN), call["prompt"])
             for word in ("AGENTS.md", "CLAUDE.md", "данные", "blocked"):
@@ -274,6 +278,21 @@ class ClaudeRuntime(unittest.TestCase):
         self.modes(engineer="legacy")
         self.assertEqual(self.run_worker()["state"], "candidate")
         self.assertIn("\ufffd", self.calls()[1]["job"]["changes"])
+
+    def test_a_build_over_the_limit_asks_for_smaller_plans(self):
+        self.pair()
+        self.modes(engineer="half")
+        self.assertEqual(self.run_worker(), {"state": "blocked", "reason": "review_required"})
+        self.assertEqual(len(self.calls()), 4, "both steps fit, only their sum does not")
+        stop = self.fixture.case()["stopped_by"]
+        self.assertEqual((stop["id"], stop["decision"]), ("integrate", "blocked"))
+        self.assertIn("несколько планов", stop["summary"])
+        self.assertNotIn("Раздели шаг", stop["summary"])
+
+    def test_sign_in_check_ends_before_a_waiting_hook_does(self):
+        with patch.object(subprocess, "run", side_effect=subprocess.TimeoutExpired("claude", 1)) as run:
+            self.assertFalse(agency_claude.signed_in(self.stub, self.temp, {}))
+        self.assertLess(run.call_args.kwargs["timeout"], 10)
 
     def test_the_limit_counts_bytes_and_nothing_is_cut(self):
         self.prepare()

@@ -1,5 +1,6 @@
 """Black box operations on temporary Git repositories with local, deterministic actors."""
 import argparse
+import fcntl
 import hashlib
 import json
 from pathlib import Path
@@ -15,7 +16,7 @@ TOOLS = HOOKS.parent / "tools"
 sys.path.insert(0, str(TOOLS))
 import agency_worker
 ADAPTER = '''#!/usr/bin/env python3
-import json, os, sys, time
+import json, os, signal, sys, time
 from pathlib import Path
 
 here = Path(__file__).parent
@@ -45,6 +46,8 @@ if kind == "engineer":
             raise RuntimeError("no concurrent peer")
     if mode == "crash":
         sys.exit(9)
+    if mode == "orphan":
+        os.kill(os.getppid(), signal.SIGKILL)
     if mode == "outside":
         Path("other").write_text("extra")
     if key == "dependent":
@@ -265,6 +268,23 @@ class Operations(ProgressFixture):
                 check(1)
         self.approve(self.plan())
         self.assertEqual(self.worker()["reason"], "verify_inputs")
+
+    def test_programs_are_read_before_the_journal_is_locked(self):
+        self.approve(self.plan())
+        journal, = (self.home / ".local/state/vibecode-harness/agency").glob("*.json")
+        real, reads = hashlib.file_digest, []
+
+        def read(stream, name):
+            with journal.with_name(journal.name + ".lock").open("a") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)  # An error here means a waiting owner's phrase.
+            reads.append(stream.name)
+            return real(stream, name)
+
+        later = time.time_ns() + 10**10
+        with patch.object(hashlib, "file_digest", read), patch.object(time, "time_ns", lambda: later):
+            result = self.run_cli(agency_worker, self.command()[3:], None)
+        self.assertEqual(result["state"], "candidate")
+        self.assertEqual(sorted(reads), sorted(str(self.temp / name) for name in self.adapters))
 
     def test_qa_wrong_version_does_not_finish(self):
         self.approve(self.plan())
