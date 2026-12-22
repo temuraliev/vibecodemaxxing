@@ -1,0 +1,66 @@
+{
+  "covers": [
+    "README.md",
+    "tests/test_provider_portability.py",
+    "tests/test_card_handoff.py",
+    "plugins/vibecode-harness/.claude-plugin/plugin.json",
+    "plugins/vibecode-harness/hooks/claude.py",
+    "plugins/vibecode-harness/hooks/decision.py",
+    "plugins/vibecode-harness/hooks/review_policy.py",
+    "plugins/vibecode-harness/hooks/turn_state.py",
+    "plugins/vibecode-harness/hooks/progress.py",
+    "plugins/vibecode-harness/hooks/handoff_state.py",
+    "plugins/vibecode-harness/hooks/workflow_guard.py",
+    "plugins/vibecode-harness/tools/handoff.py",
+    "plugins/vibecode-harness/tools/agency.py",
+    "plugins/vibecode-harness/tools/specialist_brief.py",
+    "plugins/vibecode-harness/skills/session-handoff/SKILL.md",
+    "plugins/vibecode-harness/agency.md",
+    "plugins/vibecode-harness/quality.md",
+    "plugins/vibecode-harness/specialist-chats.md"
+  ],
+  "context": "Codex 0.179.0 и Antigravity 1.6.2 уже используют общий процесс. Claude Code 2.1.352 в локальной пробе без выделенного манифеста не перечислял компоненты. В T3 0.1.17 наличие подключения само по себе не доказывает загрузку плагина. При запросе передачи с запиской прежний код передавал контроль даже без неё.",
+  "sources": {
+    "docs": [
+      {
+        "url": "https://code.claude.com/docs/en/plugins/manifest-reference",
+        "finding": "Выделенный манифест задаёт имя и хуки. Можно использовать текущие каталоги ролей и скилов."
+      },
+      {
+        "url": "https://code.claude.com/docs/en/hooks",
+        "finding": "События сессии и входящего запроса поддерживают подсказки. В PreToolUse можно отказать или оставить решение клиенту. При Stop нужно учитывать повтор."
+      },
+      {
+        "url": "https://code.claude.com/docs/en/sub-agents",
+        "finding": "Claude Code ожидает имена скилов. Пути из профилей Antigravity нельзя считать подтверждением предзагрузки."
+      }
+    ],
+    "teams": [
+      {
+        "url": "https://www.anthropic.com/research/effective-harnesses-for-long-running-agents",
+        "finding": "Anthropic описывает возобновление со сверкой Git и короткой записью о ходе работы. Для этой задачи сохраняем заметки отдельно от Git."
+      }
+    ],
+    "trials": [
+      {
+        "url": "https://assets.empirical-software.engineering/pdf/aiware26-agents-configuration.pdf",
+        "finding": "Наблюдательное исследование конфигураций рекомендует общий источник инструкций и небольшие адаптеры. Оно не подтверждает работоспособность конкретного клиента."
+      }
+    ]
+  },
+  "options": {
+    "Отдельный плагин с копиями": {
+      "поддержка": "Каждую правку профилей и правил нужно синхронизировать.",
+      "передача": "Расхождение проверок и форматов записей возможно при каждой правке."
+    },
+    "Общий плагин и адаптер событий": {
+      "поддержка": "Каталоги и проверяющие программы общие. Отдельно проверяем регистрацию и формат событий.",
+      "передача": "Единая локальная карточка и явная смена сессии с повторной сверкой Git."
+    }
+  },
+  "choice": "Общий плагин и адаптер событий",
+  "why": "Сохраняем проверки, обязательное ревью и бюджеты независимо от клиента. При явном запросе передачи с заметкой получатель подтверждает прочитанную версию после сверки с карточкой. Записка не попадает в системные инструкции.",
+  "limits": "Одна Git-копия и локальный пользователь. Контролируются подключённые хуки и команды. Чтение и смысловую сверку удостоверяет получатель. Шаблон задания и проверка манифеста не подтверждают внешнее исполнение или установку в T3.",
+  "verify": "До реализации проверить передачу без записи и отказ очереди Claude. Проверить строгим валидатором регистрацию плагина. Проиграть команды трёх клиентов на локальном Git, включая конфликт версий, прежнего исполнителя, ограничения редактора, повтор запроса, отказ проверки и незакрытое QA. Выполнить scripts/verify.sh.",
+  "rollback": "Остановить новые передачи. При расхождении сверить владельца, версию, открытые проверки и резервы, завершить или отменить ожидание передачи. Выгрузить локальный плагин Claude и вернуть предыдущую версию кода с сохранением журналов."
+}

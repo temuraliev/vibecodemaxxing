@@ -20,7 +20,13 @@ def turn_key(data, root):
     session = data.get("session_id") or data.get("conversationId")
     if not session:
         return None
-    return hashlib.sha256(os.fsencode(f"{root}\0{session}")).hexdigest()
+    # Keep the existing workflow identities. A pre-upgrade turn cache without
+    # a host is ambiguous, so let Stop check the whole change on a cache miss.
+    host = "codex" if data.get("hook_event_name") else "antigravity"
+    if data.get("vibecode_client") == "claude":
+        host = "claude"
+    key = hashlib.sha256(os.fsencode(f"{root}\0{session}")).hexdigest()
+    return hashlib.sha256((host + key).encode()).hexdigest()
 
 
 def snapshot(root):

@@ -1,0 +1,66 @@
+{
+  "name": "vibecode-harness",
+  "version": "1.5.0",
+  "description": "Shared development rules, specialist profiles, workflow checkpoints and local verification.",
+  "author": {
+    "name": "Vibecode Harness"
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -IB \"${CLAUDE_PLUGIN_ROOT}/hooks/claude.py\" SessionStart",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -IB \"${CLAUDE_PLUGIN_ROOT}/hooks/claude.py\" SubagentStart",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -IB \"${CLAUDE_PLUGIN_ROOT}/hooks/claude.py\" UserPromptSubmit",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^(Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -IB \"${CLAUDE_PLUGIN_ROOT}/hooks/claude.py\" PreToolUse",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -IB \"${CLAUDE_PLUGIN_ROOT}/hooks/claude.py\" Stop",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

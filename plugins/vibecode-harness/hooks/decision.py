@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 
 RECORD = re.compile(r"docs/decisions/[a-zA-Z0-9][a-zA-Z0-9_.-]*\.json")
 POLICY = re.compile(
-    r"(?:^|/)(?:AGENTS\.md|hooks\.json|workflow_architect\.md|docs/architecture\.md|"
+    r"(?:^|/)(?:AGENTS\.md|hooks\.json|\.claude-plugin/plugin\.json|workflow_architect\.md|docs/architecture\.md|"
     r"skills/(?:plan-tdd|diff-review|workflow-architect)/SKILL\.md|"
     r"\.vibecode/architecture\.json|\.github/workflows/[^/]+\.ya?ml|\.gitlab-ci\.yml)$", re.I
 )

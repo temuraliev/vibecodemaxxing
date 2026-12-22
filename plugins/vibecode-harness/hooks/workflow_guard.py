@@ -84,6 +84,17 @@ def resource_command(command, task):
         rf"|resume {task} [1-9][0-9]* {label})", command[len(prefix):]))
 
 
+def handoff_command(command, row, actor):
+    """A pending receiver may read this note and acknowledge its exact revision."""
+    if not isinstance(command, str) or not row or row.get("handoff", {}).get("receiver") != actor:
+        return False
+    directory = re.escape(str(TOOLS.parent))
+    key = row["task"]
+    return bool(re.fullmatch(
+        rf"python3 -B {directory}/(?:tools/handoff\.py resume {key}|"
+        rf"hooks/progress\.py {key} accept-handoff [0-9a-f]{{64}}(?: --session {actor})?)", command))
+
+
 def only_prototype(root, cwd, name, args, row):
     if name == "apply_patch":
         patch = args.get("command")
@@ -161,6 +172,9 @@ def denial(data, name, args, command):
             task = sessions.get(actor)
             row = tasks.get(task)
             owner = row and row["owner"] == actor
+            if (task and task.startswith("!") and name in SHELL
+                    and handoff_command(command, tasks.get(task[1:]), actor)):
+                return None
             if name in SHELL and isinstance(command, str) and "progress.py" in command:
                 # The hook knows the real caller even on clients without CODEX_THREAD_ID.
                 named = re.findall(r"\bwf-[0-9a-f]{16}\b", command)

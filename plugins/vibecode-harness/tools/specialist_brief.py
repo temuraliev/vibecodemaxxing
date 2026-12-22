@@ -5,6 +5,8 @@ import json
 import re
 import sys
 
+CLIENTS = {"codex": "$", "antigravity": "/", "claude": "/vibecode-harness:"}
+
 
 def profile(agent, label, skill, focus, editable=False, dialogue="architect"):
     return dict(agent=agent, label=label, skill=skill, focus=focus, editable=editable, dialogue=dialogue)
@@ -90,11 +92,14 @@ def brief(plan, step, client):
     require(isinstance(inputs, list))
     dialogue = step.get("dialogue", role["dialogue"])
     require(dialogue in ("architect", "owner"))
-    skill = ("$" if client == "codex" else "/") + role["skill"]
+    require(client in CLIENTS, "неизвестный клиент")
+    skill = CLIENTS[client] + role["skill"]
     title = f'{line(plan["topic"])} · {role["label"]}'
     # Only the trusted catalog can select the recipient. The skill creator in Codex is a system skill.
     agent = role["agent"]
     filename = agent.replace("-", "_")
+    if client == "claude":
+        agent = "vibecode-harness:" + agent
     anchor = "plan-tdd" if role["skill"] == "skill-creator" else role["skill"]
     message = "\n".join([
         f'{line(plan["project"])} · {title}. Цель — {line(plan["goal"])}',
@@ -185,7 +190,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--list", action="store_true")
-    mode.add_argument("--client", choices=("codex", "antigravity"))
+    mode.add_argument("--client", choices=CLIENTS)
     args = parser.parse_args()
     try:
         output = ROLES if args.list else prepare(json.load(sys.stdin), args.client)

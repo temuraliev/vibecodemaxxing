@@ -15,7 +15,8 @@ SENSITIVE = re.compile(
     r"(?:^|/)access[./_-]|"
     r"checkout|balance|refund|price|pricing|discount|coupon|promo|loyalty|cashback|"
     r"procurement|migration|schema|\.sql$|deploy|\.github/workflows|gitlab-ci|"
-    r"(?:^|/)hooks/(?!(?-i:use[A-Z]))|(?:^|/)(?:hooks\.json|AGENTS\.md|\.vibecode/(?:architecture|scenarios)\.json)$",
+    r"(?:^|/)hooks/(?!(?-i:use[A-Z]))|(?:^|/)\.claude-plugin/plugin\.json$|"
+    r"(?:^|/)(?:hooks\.json|AGENTS\.md|\.vibecode/(?:architecture|scenarios)\.json)$",
     re.IGNORECASE,
 )
 UI = re.compile(

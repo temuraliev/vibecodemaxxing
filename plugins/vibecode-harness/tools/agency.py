@@ -251,7 +251,7 @@ def coordinate(root, case, command, args):
         return
     if command == "reserve":
         fields(args, "id", "client")
-        require(args["client"] in ("codex", "antigravity") and not case["failures"])
+        require(args["client"] in specialist_brief.CLIENTS and not case["failures"])
         # A retry returns the saved bytes only while the UI milestone still holds.
         eligible = assignments(root, case, args["client"])
         if key not in pending:
