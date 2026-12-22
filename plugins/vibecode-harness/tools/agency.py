@@ -14,6 +14,7 @@ sys.path[:0] = [str(PLUGIN / "hooks"), str(PLUGIN / "tools"),
                 str(PLUGIN / "skills/business-analyst/scripts")]
 import agency_state as state
 from agency_state import advance, now, require
+import budget
 import compare
 import progress
 from scenarios import fields, read_local, unique_keys
@@ -108,7 +109,9 @@ def propose(case, plan):
     baseline = plan.pop("baseline", None)
     manual = "indicator" in plan
     fields(plan, "scope", "exclude", "quality", "fallback", "protocol", "method", "cohort",
-           "min_cases", "new_ui", "steps", *(("indicator", "target") if manual else ("target_seconds",)))
+           "min_cases", "new_ui", "steps", *(("indicator", "target") if manual else ("target_seconds",)),
+           *(("resources",) if "resources" in plan else ()))
+    budget.limits(plan.get("resources", {}))
     for key in ("scope", "exclude", "quality", "fallback", "protocol"):
         line(plan[key])
     for key in ("method", "cohort"):
@@ -134,7 +137,8 @@ def propose(case, plan):
         case.setdefault("superseded", []).append(dict(plan=case.pop("plan"), results=case["completed"]))
     case.pop("approved", None)
     case.pop("workflow", None)
-    case.update(plan=plan, completed={})
+    # Keep prior receipts for reconciliation. Only the next approved plan can use this window.
+    case.update(plan=plan, completed={}, budget_start=len(case["attempts"]))
     advance(case, "approval")
 
 
@@ -210,6 +214,7 @@ def assignments(root, case, client):
     proof = dict(scope_ref=case["approved"], measure_ref=case["approved"], new_ui=plan["new_ui"])
     if "workflow" in case:
         proof.update(ui_proof(root, case, case["workflow"]))
+    resources = budget.agency(case)
     steps = []
     for spec in plan["steps"]:
         step = dict(spec)
@@ -218,10 +223,13 @@ def assignments(root, case, client):
             step.update(state="done", ref=case["completed"][key]["evidence"])
         elif key in case["pending"]:
             step.update(state="active", ref=case["pending"][key]["request"])
+        elif resources["steps"][key]["pause"]:
+            step["hold"] = resources["steps"][key]["pause"]
         steps.append(step)
     packet = dict(project=case["project"], topic=case["process"], goal=plan["scope"],
                   engagement=proof, steps=steps)
-    return specialist_brief.prepare(packet, client)["ready"]
+    ready = specialist_brief.prepare(packet, client)["ready"]
+    return ready if resources["free"] else []
 
 
 def coordinate(root, case, command, args):
@@ -293,7 +301,8 @@ def queue(root, case):
         ready = [step["id"] for step in assignments(root, case, "codex")]
     except progress.ERRORS:
         return dict(ready=[], pending=pending, failures=case["failures"], reconcile=True)
-    return dict(ready=ready, pending=pending, failures=case["failures"], completed=case["completed"])
+    return dict(ready=ready, pending=pending, failures=case["failures"], completed=case["completed"],
+                resources=budget.agency(case))
 
 
 def add_note(data, case, args):
@@ -370,6 +379,7 @@ def execute(root, actor, command, revision, args):
         return view(root, data, actor)
     require(command == "start" or revision is not None, "Перечитай номер версии")
     delivery = None
+    replay = False
     with state.edit(root, revision) as data:
         if command == "start":
             start(data, actor, args)
@@ -383,11 +393,13 @@ def execute(root, actor, command, revision, args):
             elif command in ("follow-up", "promise", "settle"):
                 commitments(data, case, command, args)
             else:
+                replay = command == "reserve" and args["id"] in case["pending"]
                 delivery = change(root, case, command, args)
             case["updated"] = now()
     result = view(root, data, actor)
     if delivery:
         result["delivery"] = delivery
+        result["reservation"] = "reconcile" if replay else "reserved"
     return result
 
 

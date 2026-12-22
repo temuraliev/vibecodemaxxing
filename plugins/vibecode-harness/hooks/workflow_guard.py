@@ -70,6 +70,20 @@ def reading(command, task):
     return words[2:] == [str(here / "quality.py"), "report"]
 
 
+def resource_command(command, task):
+    """Spec QA needs a slot before any code changes. Only allow the fixed local ledger."""
+    if not isinstance(command, str) or not re.fullmatch(r"[a-zA-Z0-9_./ -]+", command):
+        return False
+    prefix = "python3 -IB " + str(TOOLS / "resources.py") + " "
+    if not command.startswith(prefix):
+        return False
+    label = r"[a-z0-9][a-z0-9._-]{0,63}"
+    return bool(re.fullmatch(
+        rf"(?:status {task}|reserve {task} {label} {label} (?:light|standard|complex)"
+        rf"|result {task} {label} (?:completed|failed|cancelled) {label}"
+        rf"|resume {task} [1-9][0-9]* {label})", command[len(prefix):]))
+
+
 def only_prototype(root, cwd, name, args, row):
     if name == "apply_patch":
         patch = args.get("command")
@@ -163,6 +177,8 @@ def denial(data, name, args, command):
                 return None
             if not owner:
                 return "Workflow moved or unavailable. Reconcile this task before edits."
+            if name in SHELL and resource_command(command, task):
+                return None
             progress.inspect(root, row, state)
             step = progress.phase(row)
             if step == "implement":
