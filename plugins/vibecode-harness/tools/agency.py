@@ -402,6 +402,8 @@ def view(root, data, actor):
         result.update(queue=queue(root, case))
         if "automation" in case["plan"]:
             result.update(approval=operations.approval(case), automation=operations.status(case))
+            if "cause" in case["automation"]:
+                result["stopped_by"] = case["automation"]["cause"]
     result["summary"] = agency_context.summary(case, result.get("queue", {}))
     return result
 

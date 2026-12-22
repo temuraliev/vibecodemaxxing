@@ -4,10 +4,11 @@ from pathlib import Path
 import re
 import shlex
 import shutil
+import subprocess
 import sys
 
 import test_agency_flow as flow
-from test_progress import HOOKS, ProgressFixture
+from test_progress import HOOKS, ROOT, ProgressFixture
 
 
 PLUGIN = HOOKS.parent
@@ -30,15 +31,22 @@ class Portable(ProgressFixture):
         normal = self.check("--plan", "--changed", "fixtures/plugin.json")
         self.assertEqual(normal["review"]["risk"], "normal")
 
-    def claude(self, kind, **overrides):
+    def setUp(self):
+        super().setUp()
+        # The harness enables turn control for itself through the tracked project settings.
+        self.env.update(json.loads((ROOT / ".claude/settings.json").read_text())["env"])
+
+    def registered(self, kind, match=""):
         manifest = json.loads((PLUGIN / ".claude-plugin/plugin.json").read_text())
-        data = dict(hook_event_name=kind, cwd=str(self.root), session_id=self.chat)
-        data.update(overrides)
-        match = data.get("tool_name", data.get("agent_type", ""))
         group, = [g for g in manifest["hooks"][kind] if re.search(g.get("matcher", ".*"), match)]
         hook, = group["hooks"]
-        self.env["CLAUDE_PLUGIN_ROOT"] = str(PLUGIN)
-        return self.invoke(["sh", "-c", hook["command"]], data)
+        self.env.setdefault("CLAUDE_PLUGIN_ROOT", str(PLUGIN))
+        return ["sh", "-c", hook["command"]]
+
+    def claude(self, kind, **overrides):
+        data = dict(hook_event_name=kind, cwd=str(self.root), session_id=self.chat)
+        data.update(overrides)
+        return self.invoke(self.registered(kind, data.get("tool_name", data.get("agent_type", ""))), data)
 
     def ask_claude(self, text):
         result = self.claude("UserPromptSubmit", prompt=text)["hookSpecificOutput"]
@@ -48,6 +56,32 @@ class Portable(ProgressFixture):
     def permission(self, name, **args):
         reply = self.claude("PreToolUse", tool_name=name, tool_input=args)
         return reply.get("hookSpecificOutput", {}).get("permissionDecision")
+
+    def test_other_projects_get_rules_and_profiles_without_turn_control(self):
+        rules = (PLUGIN / "rules/AGENTS.md").read_text().strip()
+        enabled = self.claude("SessionStart", source="startup")["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("Workflow session", enabled)
+        for value in (None, "", "0", "true"):
+            self.env.pop("VIBECODE_CLAUDE_HOOKS", None)
+            if value is not None:
+                self.env["VIBECODE_CLAUDE_HOOKS"] = value
+            for source in ("startup", "clear", "compact", "later-version"):
+                message = self.claude("SessionStart", source=source)["hookSpecificOutput"]["additionalContext"]
+                self.assertIn(rules, message)
+                self.assertNotIn("Workflow session", message)
+                self.assertIn("Контроль хода в этом проекте не включён", message)
+            for source in ("resume", "fork"):
+                self.assertEqual(self.claude("SessionStart", source=source), {})
+            self.assertIn("qa_engineer", str(self.claude("SubagentStart", agent_type=PREFIX + "qa_engineer")))
+            # A renamed checkout must not stop another project's chat. Broken input stays silent as well.
+            for plugin in (str(PLUGIN), str(self.temp / "moved")):
+                self.env["CLAUDE_PLUGIN_ROOT"] = plugin
+                for kind, name in (("UserPromptSubmit", ""), ("PreToolUse", "Bash"), ("Stop", "")):
+                    result = subprocess.run(self.registered(kind, name), cwd=self.src, env=self.env, input="{broken",
+                                            text=True, capture_output=True, timeout=10)
+                    self.assertEqual((result.returncode, result.stdout), (0, ""), (kind, value, result.stderr))
+            self.env["CLAUDE_PLUGIN_ROOT"] = str(PLUGIN)
+        self.assertFalse(list(self.home.glob("**/progress/*.json")))
 
     def test_manifest_shared_rules_and_scoped_skill_names_for_all_roles(self):
         message = self.claude("SessionStart", source="startup")["hookSpecificOutput"]["additionalContext"]

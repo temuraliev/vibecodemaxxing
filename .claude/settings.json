@@ -1,0 +1,5 @@
+{
+  "env": {
+    "VIBECODE_CLAUDE_HOOKS": "1"
+  }
+}

@@ -1,5 +1,6 @@
 """Translate Claude Code events to the shared hook processes. No client calls."""
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -56,11 +57,18 @@ def handle(event, data):
     if not isinstance(data, dict) or data.get("hook_event_name") != event:
         raise ValueError("event")
     if event == "SessionStart":
+        if data.get("source") in ("resume", "fork"):
+            # The transcript keeps the rules this chat began with.
+            return {}
         rules = (PLUGIN / "rules/AGENTS.md").read_text(encoding="utf-8")
+        # The manifest starts the other handlers only in projects that set this variable.
+        control = ("Для progress.py и agency.py добавляй --session с ключом Workflow session текущего чата."
+                   if os.environ.get("VIBECODE_CLAUDE_HOOKS") == "1" else
+                   "Контроль хода в этом проекте не включён. Этапы веди вручную по quality.md из плагина. "
+                   "Журнал внедрения, согласования в нём и автономный режим здесь недоступны.")
         return context(event, rules + f"\nКорень плагина — {PLUGIN}. Сверь правила текущего проекта. "
                        "Для выбора процесса читай agents/workflow_architect.md из плагина. "
-                       "Вызывай /vibecode-harness:<имя скила>. Для progress.py и agency.py "
-                       "добавляй --session с ключом Workflow session текущего чата.")
+                       "Вызывай /vibecode-harness:<имя скила>. " + control)
     if event == "SubagentStart":
         return profile(data.get("agent_type"))
     payload = dict(hook_event_name=event, session_id=required(data, "session_id"),

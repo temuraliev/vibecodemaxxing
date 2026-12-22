@@ -1,15 +1,19 @@
 """Black box operations on temporary Git repositories with local, deterministic actors."""
+import argparse
 import hashlib
 import json
 from pathlib import Path
 import subprocess
 import sys
 import time
+from unittest.mock import patch
 
 import test_agency_flow as flow
 from test_progress import ProgressFixture, ROOT, HOOKS
 
 TOOLS = HOOKS.parent / "tools"
+sys.path.insert(0, str(TOOLS))
+import agency_worker
 ADAPTER = '''#!/usr/bin/env python3
 import json, os, sys, time
 from pathlib import Path
@@ -70,6 +74,8 @@ def step(key="first", after=None):
 
 
 class Operations(ProgressFixture):
+    # One worker call runs a whole chain of steps, not a single hook.
+    command_timeout = 60
     agency = flow.AgencyFlow.agency
     case = flow.AgencyFlow.case
     change = flow.AgencyFlow.change
@@ -238,6 +244,27 @@ class Operations(ProgressFixture):
         (self.temp / "qa").write_text("# changed")
         self.assertEqual(self.worker()["state"], "blocked")
         self.assertFalse((self.temp / "calls").exists())
+
+    def test_waiting_build_reads_a_program_again_only_after_a_change(self):
+        path = self.temp / "qa"
+        args, config = argparse.Namespace(qa=str(path)), {"adapters": self.adapters}
+
+        def check(times):
+            for _ in range(times):
+                agency_worker.validate_program(self.root, args, config, "qa")
+
+        with patch.object(hashlib, "file_digest", wraps=hashlib.file_digest) as reads:
+            check(2)
+            self.assertEqual(reads.call_count, 2, "a file changed a moment ago is not remembered")
+            with patch.object(time, "time_ns", return_value=path.stat().st_ctime_ns + 2 * 10**9):
+                check(3)
+            self.assertEqual(reads.call_count, 3)
+            # The same size within the same clock step.
+            path.write_bytes(path.read_bytes().replace(b"correct", b"CORRECT"))
+            with self.assertRaises(ValueError):
+                check(1)
+        self.approve(self.plan())
+        self.assertEqual(self.worker()["reason"], "verify_inputs")
 
     def test_qa_wrong_version_does_not_finish(self):
         self.approve(self.plan())

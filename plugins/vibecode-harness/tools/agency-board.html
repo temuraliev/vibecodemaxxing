@@ -65,7 +65,7 @@ function add(parent,tag,text,cls){
   return child;
 }
 const stages={discovery:"Уточнение",approval:"План на согласовании",build:"В работе",ready:"Решение о пилоте",pilot:"Пилот",measurement:"Замер",assessed:"Решение об итоге",closed:"Завершено",cancelled:"Отменено"};
-const reasons={owner:"Ждёт тебя",candidate:"Сборка готова к проверке",reconcile:"Сверить запуск",uncertain:"Неизвестен результат запуска",budget:"Лимит исчерпан",no_progress:"Две неудачные попытки",codex_sandbox:"Изоляция Codex недоступна",verify_inputs:"Сверить версию и данные",review_required:"Разобрать замечания QA",monitor_failed:"Повторная проверка не прошла",failed:"Разобрать сбой",replan:"Обновить план"};
+const reasons={owner:"Ждёт тебя",candidate:"Сборка готова к проверке",reconcile:"Сверить запуск",uncertain:"Неизвестен результат запуска",budget:"Лимит исчерпан",no_progress:"Две неудачные попытки",codex_sandbox:"Изоляция Codex недоступна",claude_login:"Claude просит войти",claude_unavailable:"Claude временно недоступен",verify_inputs:"Сверить версию и данные",review_required:"Разобрать замечания QA",monitor_failed:"Повторная проверка не прошла",failed:"Разобрать сбой",replan:"Обновить план"};
 const roles={engineering:"Инженер",qa:"QA",design:"Дизайнер",architect:"Архитектор",lead:"Архитектор",search:"Поиск",debug:"Инженер",react:"Инженер",business:"Аналитик",review:"Ревьюер",ops:"Эксплуатация"};
 const states={active:"в работе",waiting:"ожидает",done:"готово",open:"в очереди",failed:"ошибка",budget:"лимит",no_progress:"остановлено"};
 const money=v=>v==null?"Нет данных":v===0?"$0":v<10000?"< $0,01":"$"+(v/1e6).toLocaleString("ru-RU",{maximumFractionDigits:2});

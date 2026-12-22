@@ -11,7 +11,6 @@ class CodexRuntime(unittest.TestCase):
         fixture = operations.Operations()
         self.addCleanup(fixture.doCleanups)
         fixture.setUp()
-        fixture.command_timeout = 60
         self.fixture = fixture
         self.temp = fixture.temp
         self.mode = fixture.mode

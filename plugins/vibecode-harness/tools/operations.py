@@ -12,6 +12,8 @@ import budget
 import specialist_brief
 
 FINAL = "integrate"
+# Claude reads these files as rules from the copy it may edit.
+RULES = ("AGENTS.md", "CLAUDE.md")
 
 
 @contextmanager
@@ -28,7 +30,8 @@ def brief(data, case, plan, step, role):
     if role != "engineer":
         selected.update(role="qa", access="read")
     packet = dict(project=case["project"], topic=case["process"], goal=plan["scope"])
-    message = specialist_brief.brief(packet, selected, "codex")["message"]
+    client = "claude" if "claude" in plan["automation"]["adapters"] else "codex"
+    message = specialist_brief.brief(packet, selected, client)["message"]
     require(len(message.encode()) <= 6144)
     return message
 
@@ -38,7 +41,8 @@ def validate(data, case, plan):
     require(isinstance(config, dict) and set(config) == {"paths", "adapters", "interval"})
     require(not plan["new_ui"] and 1 <= len(plan["steps"]) <= 20)
     adapters = config["adapters"]
-    require(isinstance(adapters, dict) and set(adapters) in ({"engineer", "check", "qa"}, {"codex", "check"})
+    require(isinstance(adapters, dict)
+            and set(adapters) in ({"engineer", "check", "qa"}, {"codex", "check"}, {"claude", "check"})
             and all(re.fullmatch("[a-f0-9]{64}", digest) for digest in adapters.values())
             and len(set(adapters.values())) == len(adapters))
     interval = config["interval"]
@@ -60,6 +64,7 @@ def validate(data, case, plan):
             require(isinstance(name, str) and len(name) <= 256
                     and all(re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]*", part) for part in name.split("/")))
             path = PurePosixPath(name)
+            require("claude" not in adapters or path.name not in RULES)
             require(path not in seen and not seen.intersection(path.parents)
                     and all(path not in other.parents for other in seen))
             seen.add(path)
@@ -91,9 +96,14 @@ def available(case):
     return ready[:resources["free"]]
 
 
-def block(case, reason):
-    case["automation"].pop("head", None)
-    case["automation"].update(state="blocked", reason=reason)
+def block(case, reason, cause=None):
+    """Keep the attempt behind a stop. A neighbour may finish later."""
+    engine = case["automation"]
+    for key in ("head", "cause"):
+        engine.pop(key, None)
+    engine.update(state="blocked", reason=reason)
+    if cause:
+        engine["cause"] = {k: cause.get(k) for k in ("id", "role", "decision", "summary")}
     case["updated"] = now()
 
 
@@ -122,7 +132,7 @@ def due(case):
     return engine.get("check_due") or (period and engine["checked"] + period <= time.time())
 
 
-def reserve(data, case, *, sandbox_ready):
+def reserve(data, case, *, probe):
     """Hold the journal lock through admission. A local probe is not a model attempt."""
     engine = case["automation"]
     if case["pending"]:
@@ -139,10 +149,10 @@ def reserve(data, case, *, sandbox_ready):
         rows = available(case)
     jobs = []
     for step, pause in rows:
-        if pause:
-            block(case, pause)
-            return []
         key = step["id"]
+        if pause:
+            block(case, pause, next((a for a in reversed(case["attempts"]) if a["id"] == key), None))
+            return []
         current = engine["steps"].get(key, {})
         deps = [case["completed"][k]["evidence"] for k in step.get("after", [])]
         role = "qa" if key == FINAL or current.get("review") else "engineer"
@@ -155,9 +165,10 @@ def reserve(data, case, *, sandbox_ready):
                          paths=case["plan"]["automation"]["paths"].get(key, []),
                          feedback=current.get("feedback"), version=current.get("head"), dependencies=deps))
     require(all(agency_context.size(dict(job, version="0" * 64)) <= 16384 for job in jobs))
-    if "codex" in case["plan"]["automation"]["adapters"] and any(j["role"] != "monitor" for j in jobs):
-        if not sandbox_ready():
-            block(case, "codex_sandbox")
+    if any(j["role"] != "monitor" for j in jobs):
+        reason = probe()
+        if reason:
+            block(case, reason)
             return []
     for job in jobs:
         request = job["request"]
@@ -187,7 +198,11 @@ def finish(case, job, outcome):
     entry = dict(outcome, id=key, role=role, request=job["request"], at=now(),
                  status="completed" if good else "failed")
     case["attempts"].append(entry)
-    if engine["state"] == "blocked":
+    # A refused neighbour is only a pause. Its accepted work must survive the retry.
+    if engine["state"] == "blocked" and engine["reason"] != "claude_unavailable":
+        return
+    if outcome["decision"] == "unavailable":
+        block(case, budget.agency(case)["steps"][key]["pause"] or "claude_unavailable", entry)
         return
     current = engine["steps"].setdefault(key, {})
     current.update(head=entry["evidence"], review=False)
@@ -195,7 +210,7 @@ def finish(case, job, outcome):
         if outcome["decision"] == "fix" and key != FINAL:
             current.update(feedback=entry["summary"])
         else:
-            block(case, "review_required")
+            block(case, "review_required", entry)
     elif role == "engineer":
         current.update(review=True)
     else:
@@ -208,6 +223,17 @@ def status(case):
     engine = case["automation"]
     result = {k: engine[k] for k in ("state", "reason", "head", "checks") if k in engine}
     return result
+
+
+def notice(case):
+    """One message per stop. Repeated checks of the same ready build do not start another."""
+    engine = case["automation"]
+    if engine["state"] not in ("blocked", "candidate"):
+        return None
+    key = signature([approval(case), engine["state"], engine.get("reason"), len(case["attempts"])])[:16]
+    if engine.get("notice", {}).get("key") != key:
+        engine["notice"] = dict(key=key, tries=0, sent=False)
+    return engine["notice"]
 
 
 def queue(case, pending):
