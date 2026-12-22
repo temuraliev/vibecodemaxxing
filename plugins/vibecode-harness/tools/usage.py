@@ -45,21 +45,28 @@ def worktrees():
         return subprocess.check_output(["git", *args], stderr=subprocess.DEVNULL)
     common = ("rev-parse", "--path-format=absolute", "--git-common-dir")
     repo = git(*common)
-    roots = {}
+    current = os.fsdecode(git("rev-parse", "--show-toplevel").removesuffix(b"\n"))
+    primary = git("rev-parse", "--absolute-git-dir") == repo
+    roots = {current: alias(current)}
+    unresolved = 0
     for item in git("worktree", "list", "--porcelain", "-z").split(b"\0"):
         if not item.startswith(b"worktree "):
             continue
         path = os.fsdecode(item[9:])
-        if not Path(path).is_dir():
+        if path == current:
+            continue
+        # With --separate-git-dir the first entry can name the metadata
+        # directory. Only the primary checkout can reliably identify itself.
+        if item[9:] + b"\n" == repo and primary:
             continue
         try:
-            if git("-C", path, *common) == repo:
+            if git("-C", path, *common, "--show-toplevel") == repo + item[9:] + b"\n":
                 roots[path] = alias(path)
+                continue
         except subprocess.CalledProcessError:
-            continue
-    if not roots:
-        raise ValueError("No current checkout")
-    return alias(repo), roots
+            pass
+        unresolved += 1
+    return alias(repo), roots, unresolved
 
 
 class Report:
@@ -230,7 +237,7 @@ def daily(day):
     zone = ZoneInfo("Asia/Tashkent")
     day = date.fromisoformat(day) if day else datetime.now(zone).date()
     start = datetime.combine(day, time(), tzinfo=zone)
-    project, roots = worktrees()
+    project, roots, unresolved = worktrees()
     providers = {}
     for source in (codex, claude):
         report = Report(roots, start.timestamp(), (start + timedelta(days=1)).timestamp())
@@ -239,6 +246,8 @@ def daily(day):
         except (sqlite3.Error, OSError, *INVALID):
             report.gaps["source_error"] += 1
             available = bool(report.rows)
+        if unresolved:
+            report.gaps["unresolved_checkout"] = unresolved
         providers[source.__name__] = report.result(available)
     return dict(day=str(day), timezone=zone.key, project=project, checkouts=len(roots), providers=providers,
                 task_basis="session_tree", subscription_cost=None)

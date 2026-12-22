@@ -31,11 +31,12 @@ def location():
     identity = common.stat()
     key = hashlib.sha256(os.fsencode(common) + f"/{identity.st_dev}/{identity.st_ino}".encode()).hexdigest()
     path = Path.home() / ".local/state/vibecode-harness/resources" / (key + ".json")
-    listing = subprocess.check_output(["git", "worktree", "list", "--porcelain", "-z"],
-                                      stderr=subprocess.DEVNULL)
-    roots = [Path(os.fsdecode(row[9:])).resolve() for row in listing.split(b"\0")
-             if row.startswith(b"worktree ")]
-    require(roots and not any(path.is_relative_to(root) for root in roots))
+    top = Path(os.fsdecode(subprocess.check_output(
+        ["git", "rev-parse", "--show-toplevel"], stderr=subprocess.DEVNULL).removesuffix(b"\n"))).resolve()
+    # Git may list an external gitdir instead of its primary tree. Check every
+    # ancestor of the future file, including .git pointer files in linked trees.
+    require(not path.is_relative_to(top) and not path.is_relative_to(common))
+    require(not any(os.path.lexists(parent / ".git") for parent in path.parents))
     for item in (path, path.with_name(path.name + ".lock")):
         require(item.is_absolute() and item.resolve() == item
                 and (not item.exists() or (item.is_file() and item.stat().st_nlink == 1)))

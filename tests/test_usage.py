@@ -1,4 +1,5 @@
 """Local-only usage fixtures. The report must not emit anything from a conversation."""
+import hashlib
 import json
 import re
 import sqlite3
@@ -105,6 +106,34 @@ class Usage(ProjectFixture):
         first["payload"] = dict(info=first["payload"]["info"], type="token_count")
         self.thread("a", [first])
         self.assertEqual(self.report()["providers"]["codex"]["totals"]["events"], 1)
+
+    def test_external_git_dir_is_not_a_checkout(self):
+        (self.src / "note").write_text("ok")
+        self.commit()
+        meta = self.temp / "metadata"
+        self.git("init", "-q", "--separate-git-dir", str(meta))
+        peer = self.temp / "linked"
+        self.git("worktree", "add", "-q", "--detach", str(peer))
+        for key, cwd in (("primary", self.root), ("peer", peer), ("invalid", meta)):
+            self.thread(key, [count(START, 40)], cwd)
+            folder = self.home / ".claude/projects" / re.sub("[^a-zA-Z0-9]", "-", str(cwd))
+            log(folder / "agent.jsonl", [dict(timestamp=START, cwd=str(cwd), type="assistant",
+                requestId=key, sessionId=key, message=dict(id=key, usage=dict(input_tokens=2, output_tokens=1)))])
+        primary = self.report()
+        self.assertEqual(primary["checkouts"], 2)
+        linked = self.report(peer)
+        for provider in ("codex", "claude"):
+            self.assertEqual(primary["providers"][provider]["totals"]["events"], 2)
+            # With an external gitdir Git cannot always resolve the primary checkout from a peer.
+            data = linked["providers"][provider]
+            if linked["checkouts"] == 1:
+                self.assertEqual(data["status"], "partial")
+                self.assertEqual(data["gaps"]["unresolved_checkout"], 1)
+                self.assertEqual(data["totals"]["events"], 1)
+            else:
+                self.assertEqual(data["totals"]["events"], 2)
+            self.assertNotIn(hashlib.sha256(str(meta).encode()).hexdigest()[:16],
+                             {r["worktree"] for r in primary["providers"][provider]["agents"]})
 
     def test_valid_recovery_after_incomplete_usage(self):
         incomplete = count(START, 80)

@@ -134,6 +134,19 @@ class OrdinaryBudget(ProgressFixture):
             self.call("reserve", "task", "first", "qa", "standard", invalid=True)
             self.assertFalse((home / ".local").exists())
 
+    def test_separate_git_dir_does_not_hide_primary_for_storage(self):
+        self.git("init", "-q", "--separate-git-dir", str(self.temp / "metadata"))
+        linked = self.temp / "linked"
+        self.git("worktree", "add", "-q", "--detach", str(linked))
+        for cwd in (self.root, linked):
+            self.env["HOME"] = str(self.root / "profile")
+            self.call("reserve", "task", "first", "qa", "standard", cwd=cwd, invalid=True)
+            self.assertFalse((self.root / "profile").exists())
+        self.env["HOME"] = str(self.home)
+        self.assertEqual(self.call("reserve", "task", "first", "qa", "standard")["decision"], "reserved")
+        self.assertEqual(self.call("reserve", "task", "first", "qa", "standard", cwd=linked)["decision"],
+                         "reconcile")
+
     def test_stall_is_latched_and_history_is_private(self):
         for key in ("first", "second", "third"):
             self.call("reserve", "task", key, "engineer", "complex")
