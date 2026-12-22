@@ -84,12 +84,23 @@ def resource_command(command, task):
         rf"|resume {task} [1-9][0-9]* {label})", command[len(prefix):]))
 
 
+def literal_script(path):
+    """Match only the fixed path as a single shell word, including plugin roots with spaces."""
+    value = str(path)
+    forms = {shlex.quote(value)}
+    if "'" not in value:
+        forms.add("'" + value + "'")
+    if not any(char in value for char in ('"', '\\', '$', '`')):
+        forms.add('"' + value + '"')
+    return "(?:" + "|".join(re.escape(form) for form in sorted(forms)) + ")"
+
+
 def handoff_save(command, task):
     """Only the card owner can save this task before implementation. The
     optional Bash heredoc is quoted and exactly one line of literal data."""
     if not isinstance(command, str):
         return False
-    helper = re.escape(shlex.quote(str(TOOLS / "handoff.py")))
+    helper = literal_script(TOOLS / "handoff.py")
     return bool(re.fullmatch(
         rf"python3 -B {helper} save {task}(?: --previous [0-9a-f]{{64}})?"
         r"(?: <<'VIBECODE_NOTE'\n\{[^\r\n\x00]*\}\nVIBECODE_NOTE\n?)?", command))
@@ -99,11 +110,12 @@ def handoff_command(command, row, actor):
     """A pending receiver may read this note and acknowledge its exact revision."""
     if not isinstance(command, str) or not row or row.get("handoff", {}).get("receiver") != actor:
         return False
-    directory = re.escape(str(TOOLS.parent))
+    helper = literal_script(TOOLS / "handoff.py")
+    progress_cli = literal_script(TOOLS.parent / "hooks/progress.py")
     key = row["task"]
     return bool(re.fullmatch(
-        rf"python3 -B {directory}/(?:tools/handoff\.py resume {key}|"
-        rf"hooks/progress\.py {key} accept-handoff [0-9a-f]{{64}}(?: --session {actor})?)", command))
+        rf"python3 -B (?:{helper} resume {key}|"
+        rf"{progress_cli} {key} accept-handoff [0-9a-f]{{64}}(?: --session {actor})?)", command))
 
 
 def only_prototype(root, cwd, name, args, row):

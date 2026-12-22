@@ -2,6 +2,8 @@
 import json
 from pathlib import Path
 import re
+import shlex
+import shutil
 import sys
 
 import test_agency_flow as flow
@@ -231,3 +233,40 @@ class Portable(ProgressFixture):
         self.assertIn("Pending session-handoff", self.ask(request + " через session-handoff"))
         self.assertTrue(self.bash(update))
         self.assertTrue(self.bash(command + body))
+
+    def test_handoff_with_spaces_in_plugin_directory(self):
+        plugin = self.temp / "local plugin"
+        shutil.copytree(HOOKS, plugin / "hooks", ignore=shutil.ignore_patterns("__pycache__"))
+        (plugin / "tools").mkdir()
+        shutil.copy(TOOLS / "handoff.py", plugin / "tools")
+        self.start("Измени платёжную логику в хуке")
+        self.end_turn()
+        note = dict(target=self.check("--scope", "--base", self.base)["review_target"],
+                    intent=self.mark("status")["intent"], goal="One order", initial=[], decisions=[],
+                    done=[], next="Review", checks=dict(passed=[], failed=[], pending=["qa"]))
+        helper = "python3 -B " + shlex.quote(str(plugin / "tools/handoff.py"))
+        save = helper + " save " + self.task
+        self.assertEqual(self.invoke(["python3", "-B", plugin / "hooks/safety-guard.py"],
+                                     dict(hook_event_name="PreToolUse", cwd=str(self.root), session_id=self.chat,
+                                          tool_name="Bash", tool_input=dict(command=save))), {})
+        self.invoke(["sh", "-c", save], note)
+        hint = self.ask_claude("Продолжи задачу " + self.task + " через session-handoff")
+        actor = re.search("Workflow session ([0-9a-f]{64})", hint)[1]
+
+        def guarded(command):
+            return self.invoke(["python3", "-IB", plugin / "hooks/claude.py", "PreToolUse"],
+                               dict(hook_event_name="PreToolUse", cwd=str(self.root), session_id=self.chat,
+                                    tool_name="Bash", tool_input=dict(command=command)))
+
+        read = helper + " resume " + self.task
+        self.assertEqual(guarded(read), {}, "quoted-read")
+        self.assertEqual(guarded(read.replace("'", '"')), {})
+        self.assertIn("deny", str(guarded(read.replace("'", ""))))
+        receipt = self.invoke(["sh", "-c", read])
+        self.assertEqual(receipt["status"], "current")
+        cli = shlex.quote(str(plugin / "hooks/progress.py"))
+        confirm = f"python3 -B {cli} {self.task} accept-handoff {receipt['revision']} --session {actor}"
+        self.assertEqual(guarded(confirm), {})
+        self.assertIn("deny", str(guarded(confirm + " && touch file")))
+        self.assertEqual(self.invoke(["sh", "-c", confirm])["step"], "spec-read")
+        self.mark("status", code=2)
