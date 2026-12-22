@@ -34,7 +34,9 @@ def agency(case):
             results[entry["id"]].append(entry["status"])
     active = len(case["pending"])
     steps = {}
-    for step in case["plan"]["steps"]:
-        key = step["id"]
+    keys = [step["id"] for step in case["plan"]["steps"]]
+    if "automation" in case["plan"]:
+        keys.append("integrate")
+    for key in keys:
         steps[key] = balance(policy["attempts"], results[key], int(key in case["pending"]))
     return dict(policy, active=active, free=max(0, policy["parallel"] - active), steps=steps)

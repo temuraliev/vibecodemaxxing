@@ -13,9 +13,11 @@ PLUGIN = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(PLUGIN / "hooks"), str(PLUGIN / "tools"),
                 str(PLUGIN / "skills/business-analyst/scripts")]
 import agency_state as state
+import agency_context
 from agency_state import advance, now, require
 import budget
 import compare
+import operations
 import progress
 from scenarios import fields, read_local, unique_keys
 import specialist_brief
@@ -104,13 +106,13 @@ def start(data, actor, args):
     advance(case, "discovery")
 
 
-def propose(case, plan):
+def propose(data, case, plan):
     require(case["stage"] in ("discovery", "approval", "build") and not case["pending"] and not case["failures"])
     baseline = plan.pop("baseline", None)
     manual = "indicator" in plan
     fields(plan, "scope", "exclude", "quality", "fallback", "protocol", "method", "cohort",
            "min_cases", "new_ui", "steps", *(("indicator", "target") if manual else ("target_seconds",)),
-           *(("resources",) if "resources" in plan else ()))
+           *(key for key in ("resources", "memory", "automation") if key in plan))
     budget.limits(plan.get("resources", {}))
     for key in ("scope", "exclude", "quality", "fallback", "protocol"):
         line(plan[key])
@@ -133,6 +135,12 @@ def propose(case, plan):
                     for item in plan["steps"]))
         specialist_brief.prepare(dict(project=case["project"], topic=case["process"],
                                       goal=plan["scope"], steps=plan["steps"]), "codex")
+    agency_context.validate(data, case, plan)
+    if "automation" in plan:
+        operations.validate(plan)
+        case["automation"] = dict(steps={}, state="running", events=[])
+    else:
+        case.pop("automation", None)
     if "plan" in case:
         case.setdefault("superseded", []).append(dict(plan=case.pop("plan"), results=case["completed"]))
     case.pop("approved", None)
@@ -149,6 +157,10 @@ def technical(root, case, args):
     fields(args, "evidence")
     evidence = line(args["evidence"])
     version = progress.stamp(root)
+    if "automation" in plan:
+        engine = case["automation"]
+        require(engine["state"] == "candidate" and engine["head"] == version["head"]
+                and version["snapshot"] == case["origin"]["snapshot"] and not operations.due(case))
     if version != case["origin"] or plan["new_ui"] or any(s.get("access") == "edit" for s in plan["steps"]):
         with progress.transaction(root) as (_, tasks):
             row = tasks[evidence]
@@ -215,9 +227,10 @@ def assignments(root, case, client):
     if "workflow" in case:
         proof.update(ui_proof(root, case, case["workflow"]))
     resources = budget.agency(case)
+    memory = state.read(root) if plan.get("memory") else None
     steps = []
     for spec in plan["steps"]:
-        step = dict(spec)
+        step = agency_context.material(memory, plan, spec) if memory else dict(spec)
         key = step["id"]
         if key in case["completed"]:
             step.update(state="done", ref=case["completed"][key]["evidence"])
@@ -234,6 +247,7 @@ def assignments(root, case, client):
 
 def coordinate(root, case, command, args):
     require(case["stage"] == "build")
+    require("automation" not in case["plan"])
     if command == "workflow":
         fields(args, "workflow")
         require(case["plan"]["new_ui"] and "workflow" not in case)
@@ -297,6 +311,8 @@ def queue(root, case):
     pending = [{k: v for k, v in entry.items() if k != "delivery"}
                | {"id": step, "withdraw": state.withdrawal(entry)}
                for step, entry in case["pending"].items()]
+    if "automation" in case["plan"]:
+        return operations.queue(case, pending)
     try:
         ready = [step["id"] for step in assignments(root, case, "codex")]
     except progress.ERRORS:
@@ -331,9 +347,17 @@ def context(data, args):
                              effect=c.get("effect", {}).get("status")) for c in data["cases"][-5:]])
 
 
-def change(root, case, command, args):
+def change(root, data, case, command, args):
     if command == "propose":
-        propose(case, args)
+        propose(data, case, args)
+    elif command == "reconcile":
+        fields(args, "request", "evidence")
+        with operations.lease(root):
+            require("automation" in case["plan"])
+            operations.reconcile(case, args["request"], line(args["evidence"]))
+    elif command == "check-now":
+        fields(args, "id")
+        operations.check_now(case, label(args["id"]))
     elif command == "technical":
         technical(root, case, args)
     elif command == "operator":
@@ -360,6 +384,9 @@ def view(root, data, actor):
     result["promises"] = [p for p in data["promises"] if "done" not in p]
     if case["stage"] == "build":
         result.update(queue=queue(root, case))
+        if "automation" in case["plan"]:
+            result.update(approval=operations.approval(case), automation=operations.status(case))
+    result["summary"] = agency_context.summary(case, result.get("queue", {}))
     return result
 
 
@@ -375,7 +402,7 @@ def execute(root, actor, command, revision, args):
             return dict(reply="продолжи внедрение " + case["code"], authorizes_actions=False)
         if command == "context":
             require(case["actor"] == actor or case["stage"] in ("closed", "cancelled"))
-            return context(data, args)
+            return dict(context(data, args), summary=view(root, data, actor)["summary"])
         return view(root, data, actor)
     require(command == "start" or revision is not None, "Перечитай номер версии")
     delivery = None
@@ -394,7 +421,7 @@ def execute(root, actor, command, revision, args):
                 commitments(data, case, command, args)
             else:
                 replay = command == "reserve" and args["id"] in case["pending"]
-                delivery = change(root, case, command, args)
+                delivery = change(root, data, case, command, args)
             case["updated"] = now()
     result = view(root, data, actor)
     if delivery:
@@ -407,7 +434,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("command", choices=["start", "status", "propose", "technical", "operator", "measure",
                                            "workflow", "reserve", "dispatch", "continue-run", "result", "resolve",
-                                           "note", "context", "recover",
+                                           "note", "context", "recover", "reconcile", "check-now",
                                            "follow-up", "promise", "settle", "board"])
     parser.add_argument("--session")
     parser.add_argument("--revision", type=int)
