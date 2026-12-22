@@ -389,9 +389,14 @@ class Operations(ProgressFixture):
     def test_explicit_codex_bridge_uses_separate_sandboxes_and_accounts_usage(self):
         stub = self.temp / "codex-fixture"
         stub.write_text("""#!/usr/bin/env python3
-import json,sys
+import json,subprocess,sys
 from pathlib import Path
 args=sys.argv[1:]
+if args[0]=="--sandbox":
+    assert args[2:4]==["sandbox","--"]
+    sys.exit(subprocess.call(args[4:]))
+with (Path(__file__).parent/"effort").open("a") as out:
+    print(args[args.index("-c")+1],file=out)
 assert args[0]=="exec" and args[-1]=="-" and "--no-subagents" in args
 assert "--ephemeral" in args and "--json" in args and "--trust" not in args
 assert "decision" in Path(args[args.index("--output-schema")+1]).read_text()
@@ -406,9 +411,17 @@ print(json.dumps(dict(type="turn.completed",usage=dict(input_tokens=350,output_t
 """)
         stub.chmod(0o700)
         digest = hashlib.sha256(stub.read_bytes()).hexdigest()
-        self.approve(self.plan(adapters={"codex": digest, "check": self.adapters["check"]}))
+        plan = self.plan(adapters={"codex": digest, "check": self.adapters["check"]})
+        reply = self.change("propose", plan)["reply"]
+        self.run_handler(["python3", "-B", str(HOOKS / "session-guard.py")], dict(
+            hook_event_name="UserPromptSubmit", session_id=self.chat, cwd=str(self.root), prompt=reply))
+        self.assertEqual(self.case()["stage"], "build")
         flags = self.command()[:5] + ["--codex", str(stub), "--check", str(self.temp / "check")]
         self.assertEqual(self.invoke(flags)["state"], "candidate")
+        levels = (self.temp / "effort").read_text().splitlines()
+        assert levels == ['model_reasoning_effort="high"'] * 3, "profile-all-roles"
+        # The isolated assertion runner copies the harness sources without Git metadata.
+        self.env["VIBECODE_VERIFY_NON_GIT"] = "1"
         board = self.agency("board", cwd=ROOT)["items"][0]
         self.assertEqual(board["cost"]["tokens"], 3 * 365)
         self.assertEqual(board["cost"]["unpriced"], 3)

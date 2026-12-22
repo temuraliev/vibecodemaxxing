@@ -65,7 +65,7 @@ function add(parent,tag,text,cls){
   return child;
 }
 const stages={discovery:"Уточнение",approval:"План на согласовании",build:"В работе",ready:"Решение о пилоте",pilot:"Пилот",measurement:"Замер",assessed:"Решение об итоге",closed:"Завершено",cancelled:"Отменено"};
-const reasons={owner:"Ждёт тебя",candidate:"Сборка готова к проверке",reconcile:"Сверить запуск",uncertain:"Неизвестен результат запуска",budget:"Лимит исчерпан",no_progress:"Две неудачные попытки",verify_inputs:"Сверить версию и данные",review_required:"Разобрать замечания QA",monitor_failed:"Повторная проверка не прошла",failed:"Разобрать сбой",replan:"Обновить план"};
+const reasons={owner:"Ждёт тебя",candidate:"Сборка готова к проверке",reconcile:"Сверить запуск",uncertain:"Неизвестен результат запуска",budget:"Лимит исчерпан",no_progress:"Две неудачные попытки",codex_sandbox:"Изоляция Codex недоступна",verify_inputs:"Сверить версию и данные",review_required:"Разобрать замечания QA",monitor_failed:"Повторная проверка не прошла",failed:"Разобрать сбой",replan:"Обновить план"};
 const roles={engineering:"Инженер",qa:"QA",design:"Дизайнер",architect:"Архитектор",lead:"Архитектор",search:"Поиск",debug:"Инженер",react:"Инженер",business:"Аналитик",review:"Ревьюер",ops:"Эксплуатация"};
 const states={active:"в работе",waiting:"ожидает",done:"готово",open:"в очереди",failed:"ошибка",budget:"лимит",no_progress:"остановлено"};
 const money=v=>v==null?"Нет данных":v===0?"$0":v<10000?"< $0,01":"$"+(v/1e6).toLocaleString("ru-RU",{maximumFractionDigits:2});
@@ -114,6 +114,7 @@ function display(row,i,focus){
   add(details,"strong","Что дальше").id="next"+i;
   add(details,"p",(stages[row.stage]||"Сверить статус")+(row.owner?" · "+(roles[row.owner]||row.owner):""));
   if(row.attention==="uncertain")add(details,"p","Сверить последнюю попытку с исполнителем до повторной выдачи.");
+  if(row.attention==="codex_sandbox")add(details,"p","После восстановления изоляции повтори запуск задачи.");
   if(row.attention==="owner")add(details,"p","Открой согласование в рабочем чате проекта.");
   const list=add(details,"ul");
   for(const t of row.tasks)add(list,"li",t.id+" · "+(roles[t.role]||t.role)+" · "+(states[t.state]||t.state)+" · "+t.used+"/"+t.limit);

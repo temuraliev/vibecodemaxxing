@@ -1,0 +1,54 @@
+{
+  "covers": [
+    "plugins/vibecode-harness/rules/AGENTS.md",
+    "plugins/vibecode-harness/tools/agency_worker.py",
+    "plugins/vibecode-harness/tools/agency-board.html",
+    "plugins/vibecode-harness/tools/agency_codex.py",
+    "plugins/vibecode-harness/tools/operations.py",
+    "plugins/vibecode-harness/tools/resources.py",
+    "plugins/vibecode-harness/operations.md",
+    "plugins/vibecode-harness/resources.md",
+    "tests/test_codex_runtime.py",
+    "tests/test_agency_operations.py",
+    "tests/test_delegation_effort.py"
+  ],
+  "context": "На Ubuntu 24.04 встроенный Codex CLI 0.179.0 начал задачу с неисправным изолятором. До первой правки ушло 50 300 токенов. Два обычных помощника с профилем standard унаследовали max. В бюджете уже есть поле effort.",
+  "sources": {
+    "docs": [
+      {
+        "url": "https://learn.chatgpt.com/docs/sandboxing",
+        "finding": "На Linux нужен работающий bubblewrap. Для Ubuntu 24.04 предусмотрен профиль AppArmor пакета дистрибутива."
+      },
+      {
+        "url": "https://learn.chatgpt.com/docs/config-file/config-reference",
+        "finding": "model_reasoning_effort выбирает один из уровней, доступных модели. Доступность зависит от клиента."
+      }
+    ],
+    "teams": [
+      {
+        "url": "https://developers.openai.com/blog/building-security-review-into-your-sdlc-with-codex-security",
+        "finding": "В примере CI команда OpenAI готовит изолятор Ubuntu до этапа запуска Codex. Подготовку хоста оставляем отдельной операцией."
+      }
+    ],
+    "trials": {
+      "gap": "Публичной независимой оценки стоимости такой проверки с нашими журналами и моделями нет. Контрольные случаи воспроизводятся на локальном Git."
+    }
+  },
+  "options": {
+    "inherit": {
+      "quota": "Модель узнаёт об отказе после старта. Настройка ведущего может перейти исполнителю.",
+      "recovery": "После фактической попытки нужен разбор и новое согласование.",
+      "cost": "Нет локальных проб до старта."
+    },
+    "probe": {
+      "quota": "Оба режима выполняют Git-команду до резерва. Уровень задан профилем.",
+      "recovery": "Отказ пробы допускает повтор с тем же планом. При неопределённом исходе остаётся ручная сверка.",
+      "cost": "Два локальных процесса перед каждой группой запусков модели."
+    }
+  },
+  "choice": "probe",
+  "why": "Проверку можно сделать тем же доверенным бинарным файлом до записи pending. Одно правило бюджета передаёт уровень адаптеру и даёт готовые параметры координатору. Действующие настройки других чатов остаются прежними.",
+  "limits": "Чтение HEAD не проверяет все операции в отдельной копии и не подтверждает вход. Передача параметра не доказывает применение настройки клиентом. Предел выдач не является ограничением числа токенов.",
+  "verify": "Проверить отказ каждого режима, другой HEAD, тайм-аут, восстановление, отсутствие новых выдач после обрыва и сверку уровней на свежих резервах. Повторить согласованное испытание на учебных данных.",
+  "rollback": "Остановить исполнитель и проверить незавершённые попытки. Вернуть предыдущую версию команд и правил как единое изменение. Не запускать старую версию на заблокированном плане без сверки причины."
+}

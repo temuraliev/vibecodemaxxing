@@ -16,6 +16,7 @@ sys.path[:0] = [str(PLUGIN / "hooks"), str(PLUGIN / "tools")]
 import agency_state as state
 import agency_codex
 from agency_state import require
+import budget
 import operations
 import progress
 from scenarios import unique_keys
@@ -23,6 +24,7 @@ from specialist_brief import line
 from verification import project_root
 
 ERRORS = (*progress.ERRORS, IndexError, AttributeError)
+CHILD_ENV = {"PATH": os.defpath, "LANG": "C.UTF-8", "PYTHONDONTWRITEBYTECODE": "1"}
 
 
 def git(folder, *args):
@@ -53,11 +55,11 @@ def invoke(root, args, config, folder, kind, packet):
     with tempfile.TemporaryFile() as output, tempfile.TemporaryDirectory() as temp:
         command = [str(program)]
         if codex:
-            command = agency_codex.arguments(program, packet, Path(temp) / "schema.json")
+            command = agency_codex.arguments(program, packet, Path(temp) / "schema.json", config["effort"])
             payload = agency_codex.PROMPT.encode() + payload
         proc = subprocess.Popen(command, cwd=folder, stdin=subprocess.PIPE, stdout=output,
                                 stderr=subprocess.DEVNULL, start_new_session=True,
-                                env={"PATH": os.defpath, "LANG": "C.UTF-8", "PYTHONDONTWRITEBYTECODE": "1"})
+                                env=CHILD_ENV)
         try:
             proc.communicate(payload, timeout=300)
         except subprocess.TimeoutExpired:
@@ -78,7 +80,10 @@ def invoke(root, args, config, folder, kind, packet):
     require(len(line(receipt["summary"])) <= 400)
     for k in ("tokens", "usd_micros"):
         require(receipt[k] is None or type(receipt[k]) is int and 0 <= receipt[k] < 2**53)
-    return {k: receipt[k] for k in ("decision", "summary", "tokens", "usd_micros")}
+    outcome = {k: receipt[k] for k in ("decision", "summary", "tokens", "usd_micros")}
+    if codex:
+        outcome["requested_effort"] = config["effort"]
+    return outcome
 
 
 def prepare(root, folder, base, job):
@@ -164,13 +169,20 @@ def verify_origin(root, case):
 def tick(root, actor, args):
     with state.edit(root) as data:
         case = current(data, actor, args)
-        config = case["plan"]["automation"]
+        plan = case["plan"]
+        config = dict(plan["automation"], effort=budget.limits(plan.get("resources", {}))["effort"])
+        engine = case["automation"]
         try:
-            if not case["pending"] and case["automation"]["state"] != "blocked":
+            # Only a pre-dispatch failure is retryable by starting the worker again.
+            if not case["pending"] and engine.get("reason") == "codex_sandbox":
+                engine.pop("reason")
+                engine["state"] = "running"
+            if not case["pending"] and engine["state"] != "blocked":
                 verify_origin(root, case)
                 for role in config["adapters"]:
                     validate_program(root, args, config, role)
-            jobs = operations.reserve(data, case)
+            jobs = operations.reserve(data, case, sandbox_ready=lambda: agency_codex.sandbox_ready(
+                args.codex, root, case["origin"]["head"], CHILD_ENV))
         except ERRORS:
             operations.block(case, "verify_inputs")
             jobs = []

@@ -122,8 +122,8 @@ def due(case):
     return engine.get("check_due") or (period and engine["checked"] + period <= time.time())
 
 
-def reserve(data, case):
-    """Call under the journal lock before starting any executable."""
+def reserve(data, case, *, sandbox_ready):
+    """Hold the journal lock through admission. A local probe is not a model attempt."""
     engine = case["automation"]
     if case["pending"]:
         block(case, "uncertain")
@@ -155,6 +155,10 @@ def reserve(data, case):
                          paths=case["plan"]["automation"]["paths"].get(key, []),
                          feedback=current.get("feedback"), version=current.get("head"), dependencies=deps))
     require(all(agency_context.size(dict(job, version="0" * 64)) <= 16384 for job in jobs))
+    if "codex" in case["plan"]["automation"]["adapters"] and any(j["role"] != "monitor" for j in jobs):
+        if not sandbox_ready():
+            block(case, "codex_sandbox")
+            return []
     for job in jobs:
         request = job["request"]
         case["pending"][job["id"]] = dict(request=request, thread="local", run=request,

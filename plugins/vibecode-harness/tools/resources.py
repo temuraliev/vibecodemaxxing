@@ -122,6 +122,8 @@ def execute(command, name, args):
         if name in tasks:
             task = tasks[name]
             view.update(summary(task), history=list(task["attempts"].values()), resumes=task["resumes"])
+        if decision == "reserved":
+            view["spawn_agent"] = dict(fork_turns="none", reasoning_effort=view["effort"])
         return view
 
 

@@ -1,5 +1,8 @@
 """Opt-in Codex CLI protocol. No tool or network access on import."""
 import json
+import subprocess
+
+import budget
 
 from agency_state import require
 from scenarios import fields, unique_keys
@@ -13,14 +16,33 @@ PROMPT = """Выполни только текущее поручение в с�
 """
 
 
-def arguments(program, packet, schema):
-    require(packet["role"] in ("engineer", "qa"))
+SANDBOXES = {"engineer": "workspace-write", "qa": "read-only"}
+
+
+def sandbox_ready(program, root, head, env):
+    """Local only. Prove both modes can run a command in this Git checkout."""
+    for mode in SANDBOXES.values():
+        command = [str(program), "--sandbox", mode, "sandbox", "--",
+                   "/usr/bin/git", "rev-parse", "--verify", "HEAD"]
+        try:
+            result = subprocess.run(command, cwd=root, env=env, timeout=15, stdin=subprocess.DEVNULL,
+                                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        except (OSError, subprocess.SubprocessError):
+            return False
+        if result.returncode or result.stdout.strip() != head.encode("ascii"):
+            return False
+    return True
+
+
+def arguments(program, packet, schema, effort):
+    require(packet["role"] in SANDBOXES and effort in {e for _, e in budget.PROFILES.values()})
     properties = {name: {"type": "string"} for name in ("decision", "summary", "version", "request")}
     properties["decision"]["enum"] = ["ready", "fix", "blocked"]
     schema.write_text(json.dumps(dict(type="object", properties=properties,
                                       required=list(properties), additionalProperties=False)))
-    sandbox = "read-only" if packet["role"] == "qa" else "workspace-write"
+    sandbox = SANDBOXES[packet["role"]]
     return [str(program), "exec", "--ephemeral", "--no-subagents", "--sandbox", sandbox,
+            "-c", "model_reasoning_effort=" + json.dumps(effort),
             "--json", "--output-schema", str(schema), "-"]
 
 
