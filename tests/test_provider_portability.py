@@ -237,8 +237,12 @@ class Portable(ProgressFixture):
     def test_handoff_with_spaces_in_plugin_directory(self):
         plugin = self.temp / "local plugin"
         shutil.copytree(HOOKS, plugin / "hooks", ignore=shutil.ignore_patterns("__pycache__"))
-        (plugin / "tools").mkdir()
-        shutil.copy(TOOLS / "handoff.py", plugin / "tools")
+        shutil.copytree(TOOLS, plugin / "tools", ignore=shutil.ignore_patterns("__pycache__"))
+        scripts = PLUGIN / "skills/business-analyst/scripts"
+        shutil.copytree(scripts, plugin / scripts.relative_to(PLUGIN), ignore=shutil.ignore_patterns("__pycache__"))
+        self.open_case()
+        self.approve()
+        recovery = self.agency("recover")["reply"]
         self.start("Измени платёжную логику в хуке")
         self.end_turn()
         note = dict(target=self.check("--scope", "--base", self.base)["review_target"],
@@ -270,3 +274,18 @@ class Portable(ProgressFixture):
         self.assertIn("deny", str(guarded(confirm + " && touch file")))
         self.assertEqual(self.invoke(["sh", "-c", confirm])["step"], "spec-read")
         self.mark("status", code=2)
+        self.assertIn(actor, self.ask_claude(recovery))
+        ledger = "python3 -IB " + shlex.quote(str(plugin / "tools/resources.py"))
+        reserve = f"{ledger} reserve {self.task} read-1 qa complex"
+        agency = "python3 -IB " + shlex.quote(str(plugin / "tools/agency.py"))
+        status = f"{agency} status --session {actor}"
+        for cmd in (reserve, status):
+            with self.subTest(script=cmd.split("/")[-1].split(".")[0]):
+                self.assertEqual(guarded(cmd), {})
+                self.assertEqual(guarded(cmd.replace("'", '"')), {})
+                self.assertIn("deny", str(guarded(cmd + " && touch file")))
+                self.assertIn("deny", str(guarded(cmd.replace("'", ""))))
+        self.assertIn("deny", str(guarded(status.replace(actor, "0" * 64))))
+        self.assertIn("deny", str(guarded(reserve.replace(self.task, "other"))))
+        self.assertEqual(self.invoke(["sh", "-c", status])["stage"], "build")
+        self.assertEqual(self.invoke(["sh", "-c", reserve])["decision"], "reserved")

@@ -72,16 +72,15 @@ def reading(command, task):
 
 def resource_command(command, task):
     """Spec QA needs a slot before any code changes. Only allow the fixed local ledger."""
-    if not isinstance(command, str) or not re.fullmatch(r"[a-zA-Z0-9_./ -]+", command):
+    if not isinstance(command, str):
         return False
-    prefix = "python3 -IB " + str(TOOLS / "resources.py") + " "
-    if not command.startswith(prefix):
-        return False
+    script = literal_script(TOOLS / "resources.py")
     label = r"[a-z0-9][a-z0-9._-]{0,63}"
     return bool(re.fullmatch(
+        rf"python3 -IB {script} "
         rf"(?:status {task}|reserve {task} {label} {label} (?:light|standard|complex)"
         rf"|result {task} {label} (?:completed|failed|cancelled) {label}"
-        rf"|resume {task} [1-9][0-9]* {label})", command[len(prefix):]))
+        rf"|resume {task} [1-9][0-9]* {label})", command))
 
 
 def literal_script(path):
@@ -163,10 +162,8 @@ def client_command(command, actor):
     """Only the fixed local CLI, with no shell expressions, pipes or redirections."""
     if not isinstance(command, str):
         return False
-    script = str(TOOLS / "agency.py")
-    if not re.fullmatch(r"[a-zA-Z0-9_./-]+", script):
-        return False
-    pattern = (rf"python3 -IB {re.escape(script)} "
+    script = literal_script(TOOLS / "agency.py")
+    pattern = (rf"python3 -IB {script} "
                r"(?:start|status|propose|technical|operator|measure|note|context|recover|follow-up|promise|settle"
                r"|workflow|reserve|dispatch|continue-run|result|resolve|board)"
                rf"(?: --session {actor})?(?: --revision [0-9]+)?(?: --data '[^'\r\n\x00]+')?")
