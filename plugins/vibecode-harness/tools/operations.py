@@ -28,9 +28,9 @@ def validate(plan):
     require(isinstance(config, dict) and set(config) == {"paths", "adapters", "interval"})
     require(not plan["new_ui"] and 1 <= len(plan["steps"]) <= 20)
     adapters = config["adapters"]
-    require(isinstance(adapters, dict) and set(adapters) == {"engineer", "check", "qa"}
+    require(isinstance(adapters, dict) and set(adapters) in ({"engineer", "check", "qa"}, {"codex", "check"})
             and all(re.fullmatch("[a-f0-9]{64}", digest) for digest in adapters.values())
-            and len(set(adapters.values())) == 3)
+            and len(set(adapters.values())) == len(adapters))
     interval = config["interval"]
     require(type(interval) is int and (interval == 0 or 60 <= interval <= 604800))
     paths = config["paths"]

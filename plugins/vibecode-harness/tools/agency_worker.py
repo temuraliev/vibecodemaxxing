@@ -14,6 +14,7 @@ import time
 PLUGIN = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(PLUGIN / "hooks"), str(PLUGIN / "tools")]
 import agency_state as state
+import agency_codex
 from agency_state import require
 import operations
 import progress
@@ -45,11 +46,16 @@ def validate_program(root, args, config, kind):
 
 
 def invoke(root, args, config, folder, kind, packet):
-    program = validate_program(root, args, config, kind)
+    codex = kind != "check" and "codex" in config["adapters"]
+    program = validate_program(root, args, config, "codex" if codex else kind)
     payload = json.dumps(packet, ensure_ascii=False).encode()
     require(len(payload) <= 16384)
-    with tempfile.TemporaryFile() as output:
-        proc = subprocess.Popen([str(program)], cwd=folder, stdin=subprocess.PIPE, stdout=output,
+    with tempfile.TemporaryFile() as output, tempfile.TemporaryDirectory() as temp:
+        command = [str(program)]
+        if codex:
+            command = agency_codex.arguments(program, packet, Path(temp) / "schema.json")
+            payload = agency_codex.PROMPT.encode() + payload
+        proc = subprocess.Popen(command, cwd=folder, stdin=subprocess.PIPE, stdout=output,
                                 stderr=subprocess.DEVNULL, start_new_session=True,
                                 env={"PATH": os.defpath, "LANG": "C.UTF-8", "PYTHONDONTWRITEBYTECODE": "1"})
         try:
@@ -63,9 +69,9 @@ def invoke(root, args, config, folder, kind, packet):
             output.seek(0)
             hint = output.readline(500).decode(errors="replace").strip()
             return proc.returncode == 0, hint if hint.isprintable() and len(hint) <= 400 else ""
-        require(proc.returncode == 0 and output.tell() <= 8192)
+        require(proc.returncode == 0 and output.tell() <= (16 * 1024 * 1024 if codex else 8192))
         output.seek(0)
-        receipt = json.load(output, object_pairs_hook=unique_keys)
+        receipt = agency_codex.read(output) if codex else json.load(output, object_pairs_hook=unique_keys)
     require(set(receipt) == {"request", "version", "decision", "summary", "tokens", "usd_micros"})
     require(receipt["request"] == packet["request"] and receipt["version"] == packet["version"]
             and receipt["decision"] in ("ready", "fix", "blocked"))
@@ -197,8 +203,11 @@ def run(root, actor, args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    for name in ("approval", "engineer", "check", "qa"):
+    for name in ("approval", "check"):
         parser.add_argument("--" + name, required=True)
+    parser.add_argument("--codex")
+    parser.add_argument("--engineer")
+    parser.add_argument("--qa")
     parser.add_argument("--session")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--once", action="store_true")
@@ -213,6 +222,10 @@ def main():
             require(not actor or actor == host)
             actor = host
         require(actor and progress.DIGEST.fullmatch(actor))
+        require((args.codex and not args.engineer and not args.qa)
+                or (not args.codex and args.engineer and args.qa))
+        plan = current(state.read(root), actor, args)["plan"]["automation"]
+        require(("codex" in plan["adapters"]) == bool(args.codex))
         result = run(root, actor, args)
         if not args.serve:
             print(json.dumps(result))

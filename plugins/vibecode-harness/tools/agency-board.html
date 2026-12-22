@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Агентство · Решения и проекты</title>
+<style>
+:root{color-scheme:light dark;--ink:var(--foreground,light-dark(#192822,#eff6f4));--panel:var(--card,light-dark(#fff,#182321));--rule:var(--border,light-dark(#d5deda,#3c4a46));--tint:light-dark(#f5ede1,#30271e);--ochre:light-dark(#834308,#ffd395);--green:light-dark(#08634b,#8ce5c5);--soft:color-mix(in srgb,var(--ink) 76%,var(--panel))}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:15px/1.48 var(--font-sans,system-ui,sans-serif);overflow-wrap:anywhere}
+main{max-width:980px;margin:auto;font-variant-numeric:tabular-nums}
+header,.row,.foot,.metrics{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{margin:12px 0 20px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(23px,4.4vw,36px);font-weight:650;letter-spacing:-.04em}
+h2{font-size:17px;margin:22px 0 10px}
+h3{font-size:17px;font-weight:650;line-height:1.3}
+small,.small,time{color:var(--soft);font-size:13px}
+.tag{display:flex;gap:7px;align-items:center;font-size:13px;font-weight:650;color:var(--green)}
+.tag:before{content:"";height:8px;width:8px;flex:none;border-radius:50%;background:currentColor}
+article{border:1px solid var(--rule);border-radius:var(--radius,14px);background:var(--panel);padding:16px;margin-top:8px}
+.focus{background:var(--tint);border-color:color-mix(in srgb,var(--ochre) 32%,var(--tint))}
+.focus .tag,.warning{color:var(--ochre)}
+.focus h3{font-size:clamp(19px,3vw,26px);letter-spacing:-.02em;max-width:28em;margin:8px 0}
+.focus .foot{margin-top:8px}
+.name{font-weight:650}
+.row>div:first-child{flex:1;min-width:145px}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:15px;row-gap:6px;margin-top:10px}
+.metric{font-size:14px;display:grid;gap:2px;align-self:start}
+.metric b{font-weight:600}
+button{color:var(--ink);background:transparent;min-height:44px;font:inherit;font-weight:600;cursor:pointer;border:1px solid var(--rule);border-radius:9px;padding:8px 15px}
+button:focus-visible{outline:3px solid var(--green);outline-offset:3px}
+button:hover{border-color:currentColor;text-decoration:underline}
+.focus button{color:var(--panel);background:var(--ink);border-color:transparent}
+.details{border-top:1px solid var(--rule);padding-top:12px;margin-top:14px}
+.details p{margin:6px 0}
+.details ul{padding-left:20px;margin:6px 0}
+.note{font-size:13px;margin:15px 0;color:var(--soft)}
+@media(max-width:540px){header{gap:0;align-items:start;flex-direction:column;margin:8px 0 14px}.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.focus button{width:100%}article{padding:14px}h2{margin-top:15px}}
+</style>
+</head>
+<body>
+<main>
+<header><div><small id="label">Агентство</small><h1>Решения и проекты</h1></div><time id="stamp"></time></header>
+<p id="alert" role="status"></p>
+<section id="decisions" aria-label="Требуют внимания"></section>
+<section id="portfolio" aria-label="Остальные проекты"></section>
+<p class="note">Снимок на момент выгрузки. Указаны внесённые расходы по проекту. Данные о лимите подписки сюда не входят.</p>
+</main>
+<script id="snapshot" type="application/json">
+{"demo":true,"as_of":"2026-12-22","unavailable":0,"items":[
+{"project":"Кафе","process":"Накладные","next":"Утвердить правила сверки","owner":"lead","stage":"approval","attention":"owner","due":"2026-12-23","tasks":[{"role":"engineering","id":"invoice","used":3,"limit":6,"state":"waiting"}],"cost":{"usd_micros":12000000,"tokens":48000,"unpriced":0,"attempts":3},"effect":{"status":"observed_target_met","before":{"cases":38,"seconds_per_case":480},"after":{"cases":36,"seconds_per_case":300}}},
+{"project":"Клуб","process":"Бронь","next":"Проверить повторное бронирование","owner":"qa","stage":"build","tasks":[{"role":"qa","id":"booking","state":"active","used":2,"limit":6}],"cost":{"usd_micros":8000000,"tokens":33000,"attempts":2,"unpriced":0},"effect":{"status":"observed_target_met","before":{"cases":25,"seconds_per_case":240},"after":{"cases":26,"seconds_per_case":120}}},
+{"project":"Авто","process":"Заявки","stage":"closed","tasks":[{"role":"design","id":"enquiry","state":"done","used":4,"limit":6}],"cost":{"usd_micros":16000000,"tokens":61000,"attempts":4,"unpriced":0},"effect":{"status":"observed_target_met","before":{"cases":21,"seconds_per_case":360},"after":{"cases":22,"seconds_per_case":180}}}]}
+</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const data=JSON.parse($("snapshot").textContent);
+function add(parent,tag,text,cls){
+  const child=document.createElement(tag);
+  if(text!=null)child.textContent=text;
+  if(cls)child.className=cls;
+  parent.append(child);
+  return child;
+}
+const stages={discovery:"Уточнение",approval:"План на согласовании",build:"В работе",ready:"Решение о пилоте",pilot:"Пилот",measurement:"Замер",assessed:"Решение об итоге",closed:"Завершено",cancelled:"Отменено"};
+const reasons={owner:"Ждёт тебя",candidate:"Сборка готова к проверке",reconcile:"Сверить запуск",uncertain:"Неизвестен результат запуска",budget:"Лимит исчерпан",no_progress:"Две неудачные попытки",verify_inputs:"Сверить версию и данные",review_required:"Разобрать замечания QA",monitor_failed:"Повторная проверка не прошла",failed:"Разобрать сбой",replan:"Обновить план"};
+const roles={engineering:"Инженер",qa:"QA",design:"Дизайнер",lead:"Архитектор",search:"Поиск",debug:"Инженер",react:"Инженер",business:"Аналитик",review:"Ревьюер",ops:"Эксплуатация"};
+const states={active:"в работе",waiting:"ожидает",done:"готово",open:"в очереди",failed:"ошибка",budget:"лимит",no_progress:"остановлено"};
+const money=v=>v==null?"Нет данных":v===0?"$0":v<10000?"< $0,01":"$"+(v/1e6).toLocaleString("ru-RU",{maximumFractionDigits:2});
+const span=s=>s%60===0?s/60+" мин":s+" с";
+const fmt=v=>v==null?"Нет данных":v.toLocaleString("ru-RU");
+const date=day=>day.split("-").reverse().join(".");
+function metric(root,label,value){
+  const group=add(root,"div",null,"metric");
+  add(group,"small",label);
+  add(group,"b",value);
+}
+function display(row,i,focus){
+  const box=add($(focus?"decisions":"portfolio"),"article",null,focus?"focus":"");
+  const head=add(box,"div",null,"row");
+  const title=add(head,"div");
+  const tag=focus?(reasons[row.attention]||"Срок прошёл"):stages[row.stage];
+  add(title,"div",tag,"tag");
+  const name=row.project+" · "+row.process;
+  add(title,focus?"p":"h3",name,"name");
+  if(focus)add(title,"h3",row.next||tag);
+  else if(row.next)add(title,"p",row.next,"small");
+  const button=add(head,"button",focus?"Разобрать":"Детали");
+  const initial=button.textContent;
+  button.id="open"+i;
+  button.setAttribute("aria-expanded","false");
+  button.setAttribute("aria-controls","details"+i);
+  const items=add(box,"div",null,"metrics");
+  const task=row.tasks.find(x=>x.state==="active")||row.tasks.find(x=>x.state!=="done")||row.tasks.at(-1);
+  const role=task?.role||row.owner;
+  metric(items,"Исполнитель",roles[role]||role||"Не назначен");
+  metric(items,task?"Запуски шага":"Запуски",task?task.used+" из "+task.limit:row.cost.attempts);
+  metric(items,"Учтено",money(row.cost.usd_micros));
+  const recent=row.effects?.findLast(e=>e.process===row.process&&e.effect.before&&e.effect.after);
+  const earlier=!row.effect.status&&Boolean(recent);
+  const effect=earlier?recent.effect:row.effect;
+  const previous=earlier||(data.demo&&row.stage!=="closed");
+  metric(items,previous?"Последний замер":"На операцию",effect.before&&effect.after?span(effect.before.seconds_per_case)+" → "+span(effect.after.seconds_per_case):"Нет пары замеров");
+  if(row.due||row.cost.unpriced){
+    const foot=add(box,"div",null,"foot");
+    if(row.due)add(foot,"small",(row.deadline==="overdue"?"Просрочено · ":"Срок · ")+date(row.due));
+    if(row.cost.unpriced)add(foot,"small","Без цены · "+row.cost.unpriced);
+  }
+  const details=add(box,"div",null,"details");
+  details.id="details"+i;
+  details.hidden=true;
+  add(details,"strong","Что дальше").id="next"+i;
+  add(details,"p",(stages[row.stage]||"Сверить статус")+(row.owner?" · "+(roles[row.owner]||row.owner):""));
+  if(row.attention==="uncertain")add(details,"p","Сверить последнюю попытку с исполнителем до повторной выдачи.");
+  if(row.attention==="owner")add(details,"p","Открой согласование в рабочем чате проекта.");
+  const list=add(details,"ul");
+  for(const t of row.tasks)add(list,"li",t.id+" · "+(roles[t.role]||t.role)+" · "+(states[t.state]||t.state)+" · "+t.used+"/"+t.limit);
+  for(const obligation of row.obligations||[])add(details,"p",date(obligation.due)+" · "+obligation.next+" · "+obligation.owner);
+  add(details,"p","Запусков по проекту — "+row.cost.attempts+". Токены по отчётам — "+fmt(row.cost.tokens)+".");
+  if(row.cost.missing_tokens)add(details,"p","Без данных о токенах — "+row.cost.missing_tokens+".");
+  if(row.current_cost)add(details,"p","Учтено за это внедрение — "+money(row.current_cost.usd_micros)+". Решений владельца по проекту — "+row.interventions+".");
+  if(row.week)add(details,"p","За 7 дней закрыто внедрений — "+row.week.closed+". Цель достигнута в "+row.week.met+". Ручных вмешательств по журналу — "+row.week.manual+".");
+  if(effect.before&&effect.after)add(details,"p",(previous?"Прошлый замер. ":"")+"Операций до и после — "+effect.before.cases+" и "+effect.after.cases+". "+(effect.status==="observed_target_met"?"Цель достигнута.":"Цель не достигнута."));
+  if(effect.status==="insufficient")add(details,"p","Недостаточно сопоставимых данных.");
+  if(effect.status==="manual_review")add(details,"p","Результат оценивает владелец по исходным наблюдениям.");
+  button.onclick=()=>{
+    details.hidden=!details.hidden;
+    button.textContent=details.hidden?initial:"Свернуть";
+    button.setAttribute("aria-expanded",String(!details.hidden));
+  };
+}
+if(data.demo)$("label").textContent="Агентство · Учебные данные";
+$("stamp").textContent=date(data.as_of)+" · Ташкент";
+if(data.unavailable)$("alert").textContent="Не удалось прочитать журналов — "+data.unavailable+". Данные неполные.";
+const priority=r=>r.attention||r.deadline==="overdue";
+const first=data.items.filter(priority),rest=data.items.filter(r=>!priority(r));
+if(!first.length)add($("decisions"),"p",data.items.length?"Срочных решений нет":"Нет зарегистрированных внедрений","small");
+first.forEach((r,i)=>display(r,i,true));
+if(rest.length)add($("portfolio"),"h2",(first.length?"Остальные проекты":"Все проекты")+" · "+rest.length);
+rest.forEach((r,i)=>display(r,i+first.length,false));
+</script>
+</body>
+</html>

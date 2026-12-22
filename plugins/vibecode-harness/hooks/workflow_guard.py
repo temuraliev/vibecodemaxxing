@@ -165,7 +165,7 @@ def client_command(command, actor):
     script = literal_script(TOOLS / "agency.py")
     pattern = (rf"python3 -IB {script} "
                r"(?:start|status|propose|technical|operator|measure|note|context|recover|follow-up|promise|settle"
-               r"|workflow|reserve|dispatch|continue-run|result|resolve|board)"
+               r"|workflow|reserve|dispatch|continue-run|result|resolve|board|assist|expense)"
                rf"(?: --session {actor})?(?: --revision [0-9]+)?(?: --data '[^'\r\n\x00]+')?")
     return bool(re.fullmatch(pattern, command))
 

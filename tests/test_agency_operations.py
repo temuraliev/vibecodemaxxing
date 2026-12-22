@@ -300,3 +300,31 @@ class Operations(ProgressFixture):
         self.worker("ok", "--once")
         self.change("note", dict(kind="fact", text="pcs", source="sample", replaces=1))
         self.assertEqual(self.worker()["state"], "blocked")
+
+    def test_explicit_codex_bridge_uses_separate_sandboxes_and_accounts_usage(self):
+        stub = self.temp / "codex-fixture"
+        stub.write_text("""#!/usr/bin/env python3
+import json,sys
+from pathlib import Path
+args=sys.argv[1:]
+assert args[0]=="exec" and args[-1]=="-" and "--no-subagents" in args
+assert "--ephemeral" in args and "--json" in args and "--trust" not in args
+assert "decision" in Path(args[args.index("--output-schema")+1]).read_text()
+job=json.loads(sys.stdin.read().splitlines()[-1])
+mode=args[args.index("--sandbox")+1]
+assert mode==("read-only" if job["role"]=="qa" else "workspace-write")
+if mode=="workspace-write":
+    Path("src/note").write_text("good")
+answer=dict(decision="ready",summary="reviewed",version=job["version"],request=job["request"])
+print(json.dumps(dict(type="item.completed",item=dict(type="agent_message",text=json.dumps(answer)))))
+print(json.dumps(dict(type="turn.completed",usage=dict(input_tokens=350,output_tokens=15,cached_input_tokens=300))))
+""")
+        stub.chmod(0o700)
+        digest = hashlib.sha256(stub.read_bytes()).hexdigest()
+        self.approve(self.plan(adapters={"codex": digest, "check": self.adapters["check"]}))
+        flags = self.command()[:5] + ["--codex", str(stub), "--check", str(self.temp / "check")]
+        self.assertEqual(self.invoke(flags)["state"], "candidate")
+        board = self.agency("board", cwd=ROOT)["items"][0]
+        self.assertEqual(board["cost"]["tokens"], 3 * 365)
+        self.assertEqual(board["cost"]["unpriced"], 3)
+        self.assertIsNone(board["cost"]["usd_micros"])

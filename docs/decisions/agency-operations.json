@@ -10,11 +10,13 @@
     "plugins/vibecode-harness/agency.md",
     "plugins/vibecode-harness/operations.md",
     "plugins/vibecode-harness/agents/workflow_architect.md",
-    "plugins/vibecode-harness/skills/workflow-architect/SKILL.md",
     "tests/test_agency_operations.py",
     "tests/test_skill_trial.py",
     "tests/test_agency_board.py",
-    "README.md"
+    "README.md",
+    "plugins/vibecode-harness/tools/agency_codex.py",
+    "plugins/vibecode-harness/tools/budget.py",
+    "plugins/vibecode-harness/hooks/workflow_guard.py"
   ],
   "context": "Этапы 3–8. На Python 3.12 и Git 2.43 журнал одной рабочей копии уже хранит согласованный план, исполнителей, лимиты и результаты измерений. Одна очередь допускает одного редактора. Обрыв после вызова исполнителя и до сохранения результата опасен повторной выдачей. Владелец выбрал первую композицию из трёх для отчёта board. Порядок показа — решения, таблица клиентов, доска по этапам. Прототип в plugins/vibecode-harness/tools/agency-board.html.",
   "sources": {
@@ -26,6 +28,10 @@
       {
         "url": "https://docs.temporal.io/activity-definition",
         "finding": "Повтор действия должен быть безопасен. Для неизвестного исхода произвольной команды автоматический повтор исключаем."
+      },
+      {
+        "url": "https://learn.chatgpt.com/docs/non-interactive-mode",
+        "finding": "Codex exec поддерживает ограничение записи, отдельные сессии, структурированный ответ и события расхода. Поддержку --no-subagents дополнительно сверили через локальную справку Codex 0.179.0."
       }
     ],
     "teams": [

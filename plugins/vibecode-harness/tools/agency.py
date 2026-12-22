@@ -14,6 +14,7 @@ sys.path[:0] = [str(PLUGIN / "hooks"), str(PLUGIN / "tools"),
                 str(PLUGIN / "skills/business-analyst/scripts")]
 import agency_state as state
 import agency_context
+import agency_board
 from agency_state import advance, now, require
 import budget
 import compare
@@ -87,6 +88,7 @@ def board(root):
                 nearest = due[0]["due"]
                 item.update(due=nearest, next=due[0]["next"], owner=due[0]["owner"],
                             deadline="overdue" if nearest < today else "today" if nearest == today else "upcoming")
+            item.update(agency_board.project(entry["cases"], case, label, date.fromisoformat(today)))
             items.append(item)
         except (*progress.ERRORS, IndexError, AttributeError):
             unavailable += 1
@@ -350,6 +352,10 @@ def context(data, args):
 def change(root, data, case, command, args):
     if command == "propose":
         propose(data, case, args)
+    elif command == "expense":
+        agency_board.expense(case, args, label)
+    elif command == "assist":
+        agency_board.assist(case, args, label)
     elif command == "reconcile":
         fields(args, "request", "evidence")
         with operations.lease(root):
@@ -414,7 +420,7 @@ def execute(root, actor, command, revision, args):
             case = data["cases"][-1]
             require(case["stage"] != "setup")
             require(case["actor"] == actor and (case["stage"] not in ("closed", "cancelled")
-                                                or command == "settle"))
+                                                or command in ("settle", "expense")))
             if command == "note":
                 add_note(data, case, args)
             elif command in ("follow-up", "promise", "settle"):
@@ -434,9 +440,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("command", choices=["start", "status", "propose", "technical", "operator", "measure",
                                            "workflow", "reserve", "dispatch", "continue-run", "result", "resolve",
-                                           "note", "context", "recover", "reconcile", "check-now",
+                                           "note", "context", "recover", "reconcile", "check-now", "expense", "assist",
                                            "follow-up", "promise", "settle", "board"])
     parser.add_argument("--session")
+    parser.add_argument("--html", action="store_true")
     parser.add_argument("--revision", type=int)
     parser.add_argument("--data")
     options = parser.parse_args()
@@ -455,8 +462,9 @@ def main():
         require(not payload or len(payload) <= 65536)
         args = json.loads(payload or "{}", object_pairs_hook=unique_keys)
         require(isinstance(args, dict))
+        require(not options.html or options.command == "board")
         result = execute(root, actor, options.command, options.revision, args)
-        print(json.dumps(result, ensure_ascii=False))
+        print(agency_board.report(result) if options.html else json.dumps(result, ensure_ascii=False))
     except (*progress.ERRORS, IndexError, AttributeError):
         parser.error("Проверь проект, сеанс, этап, версию карточки и данные по agency.md")
 
