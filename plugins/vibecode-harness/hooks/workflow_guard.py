@@ -84,6 +84,17 @@ def resource_command(command, task):
         rf"|resume {task} [1-9][0-9]* {label})", command[len(prefix):]))
 
 
+def handoff_save(command, task):
+    """Only the card owner can save this task before implementation. The
+    optional Bash heredoc is quoted and exactly one line of literal data."""
+    if not isinstance(command, str):
+        return False
+    helper = re.escape(shlex.quote(str(TOOLS / "handoff.py")))
+    return bool(re.fullmatch(
+        rf"python3 -B {helper} save {task}(?: --previous [0-9a-f]{{64}})?"
+        r"(?: <<'VIBECODE_NOTE'\n\{[^\r\n\x00]*\}\nVIBECODE_NOTE\n?)?", command))
+
+
 def handoff_command(command, row, actor):
     """A pending receiver may read this note and acknowledge its exact revision."""
     if not isinstance(command, str) or not row or row.get("handoff", {}).get("receiver") != actor:
@@ -194,6 +205,8 @@ def denial(data, name, args, command):
             if name in SHELL and resource_command(command, task):
                 return None
             progress.inspect(root, row, state)
+            if name in SHELL and handoff_save(command, task):
+                return None
             step = progress.phase(row)
             if step == "implement":
                 return None

@@ -121,6 +121,28 @@ class CardHandoff(ProgressFixture):
         self.mark("accept-handoff", rev, code=2)
         self.assertTrue(self.write())
 
+    def test_new_blocked_review_requires_a_fresh_comparison(self):
+        (self.src / "note").write_text("v2")
+        self.end_turn()
+        self.note["target"] = self.check("--scope", "--base", self.base)["review_target"]
+        self.save()
+        self.assertTrue(self.mark("check")["full_check"])
+        one = dict(id="a", reason="one", severity="blocking", status="open", evidence="trace1")
+        two = dict(one, id="b", reason="two", evidence="trace2")
+        first = self.receipt(self.base, "reject1", task=self.task)
+        self.submit(dict(first, verdict="blocked", findings=[one]))
+        rev = self.prepare()
+        self.chat = "one"
+        second = self.receipt(self.base, "reject2", task=self.task, previous="reject1")
+        self.submit(dict(second, verdict="blocked", findings=[one, two]))
+        self.chat = "receiver"
+        self.mark("accept-handoff", rev, code=2)
+        self.assertTrue(self.write())
+        self.chat = "one"
+        self.assertFalse(self.write())
+        self.assertEqual(self.prepare(), rev)
+        self.assertEqual(self.mark("accept-handoff", rev)["review_status"], "blocked")
+
     def test_competing_receiver_invalidates_request(self):
         self.save()
         rev = self.prepare()

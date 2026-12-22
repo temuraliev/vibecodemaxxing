@@ -67,12 +67,17 @@ def locked(root, task):
         yield load(path, project, task)
 
 
-def request(row, view, note, receiver):
+def request(row, view, note, receiver, journal):
     """Bind the whole card, review state and record without storing the text a second time."""
     if (note["note"]["target"] != {k: row["current"][k] for k in ("base", "head", "snapshot")}
             or note["branch"] != row["current"]["branch"] or note["note"]["intent"] != row["intent"]
             or view.get("review_status") == "unavailable" or row.get("checking") or row.get("run")):
         raise ValueError("Check the handoff, workflow and outstanding checks")
     card = {k: v for k, v in row.items() if k != "handoff"}
-    payload = json.dumps([card, view, note], sort_keys=True).encode()
+    # review_id in the readiness view names only an admissible approval. Two
+    # successive rejections can have the same view and different blockers.
+    name = view["review_task"]
+    latest = next((r for r in reversed(journal.get("reviews", [])) if r["task"] == name), None)
+    evidence = [latest, journal.get("tasks", {}).get(name), journal.get("captures", {}).get(name)]
+    payload = json.dumps([card, view, note, evidence], sort_keys=True).encode()
     return dict(receiver=receiver, fingerprint=hashlib.sha256(payload).hexdigest())

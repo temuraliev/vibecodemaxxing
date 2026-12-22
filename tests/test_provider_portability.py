@@ -200,3 +200,34 @@ class Portable(ProgressFixture):
         second = self.claude("Stop", stop_hook_active=True)
         self.assertNotIn("decision", second)
         self.assertIn("failed", second["systemMessage"])
+
+    def test_only_the_incumbent_can_save_a_scoped_note_while_waiting(self):
+        self.start("Измени платёжную логику в хуке")
+        helper = f"python3 -B {TOOLS}/handoff.py save "
+        self.assertFalse(self.bash(helper + self.task), "save-at-spec-read")
+        self.assertTrue(self.bash(helper + "other"))
+        self.ask("Отмени задачу " + self.task)
+        self.start()
+        self.options()
+        self.ask("берём второй")
+        self.end_turn()
+        request = "Продолжи задачу " + self.task
+        self.ask_claude(request)
+        command = helper + self.task
+        target = self.check("--scope", "--base", self.base)["review_target"]
+        note = dict(target=target, intent="new-ui", goal="Screen", initial=[], decisions=["Option 2"],
+                    done=[], next="Check both", checks=dict(passed=[], failed=[], pending=["views"]))
+        body = " <<'VIBECODE_NOTE'\n" + json.dumps(note) + "\nVIBECODE_NOTE"
+        self.assertIsNone(self.permission("Bash", command=command), "save-at-prototype")
+        self.assertIsNone(self.permission("Bash", command=command + body))
+        rev = self.invoke(["sh", "-c", command + body])["revision"]
+        update = command + " --previous " + rev
+        self.assertIsNone(self.permission("Bash", command=update + body))
+        self.assertNotEqual(self.invoke(["sh", "-c", update + body])["revision"], rev)
+        for bad in (command + " && touch other", helper + "other", command + " --cwd elsewhere",
+                    update + body + "\ntouch other", command + body.replace("'VIBECODE_NOTE'", "VIBECODE_NOTE"),
+                    command + body + "\n" + body, "echo note | " + command):
+            self.assertEqual(self.permission("Bash", command=bad), "deny", bad)
+        self.assertIn("Pending session-handoff", self.ask(request + " через session-handoff"))
+        self.assertTrue(self.bash(update))
+        self.assertTrue(self.bash(command + body))

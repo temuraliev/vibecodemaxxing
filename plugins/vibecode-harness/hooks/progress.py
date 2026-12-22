@@ -316,7 +316,7 @@ def prepare_handoff(root, row, tasks, state, sessions, actor):
         path, project = handoff_state.location(root, key)
         note = handoff_state.load(path, project, key)
         view = summary(root, row, tasks, state)
-        request = handoff_state.request(row, view, note, actor)
+        request = handoff_state.request(row, view, note, actor, state)
     except ERRORS:
         if row["owner"] != actor:
             sessions[actor] = "!" + key
@@ -344,7 +344,7 @@ def confirm_handoff(root, row, tasks, state, sessions, actor, args, note):
             "Expected the requested receiver and the separately read revision")
     require(inspect(root, row, state) == row["current"], "Workflow changed before transfer")
     view = summary(root, row, tasks, state)
-    require(row["handoff"] == handoff_state.request(row, view, note, actor),
+    require(row["handoff"] == handoff_state.request(row, view, note, actor, state),
             "Card or note changed. Request and check the handoff again")
     transfer(row, sessions, actor)
 
